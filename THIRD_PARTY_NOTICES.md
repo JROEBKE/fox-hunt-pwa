@@ -9,6 +9,13 @@ The project uses Node.js built-in modules for the test runner and local static s
 
 Node.js is external to the repository and must be licensed and distributed according to its own upstream terms.
 
+The browser-test tooling is development-only and is not included in the production PWA:
+
+- `@playwright/test` 1.66.1, with its `playwright` and `playwright-core` dependencies
+  - License: Apache License 2.0
+  - Used only by the isolated functional tests in `browser-tests/`.
+  - The browser binaries are installed separately by Playwright and are not shipped with the application.
+
 ## Browser runtime dependencies
 
 - `vendor/qrcode.mjs`: QR Code Generator for JavaScript by Kazuhiko Arase.
@@ -24,4 +31,4 @@ Node.js is external to the repository and must be licensed and distributed accor
   - Used as a local fallback when the native `BarcodeDetector` API is unavailable.
   - Vendored locally; no CDN or external runtime request.
 
-`package.json` declares no third-party package dependencies. The exact upstream version of `qrcode.mjs` remains an audit item because the vendored file contains no version marker and the import commit does not record one.
+`package.json` declares no third-party production runtime dependencies. The exact upstream version of `qrcode.mjs` remains an audit item because the vendored file contains no version marker and the import commit does not record one.

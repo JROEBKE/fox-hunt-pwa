@@ -311,7 +311,10 @@ function participantErrorMessage(error) {
   }
 }
 
-async function loadRaceConfig({ reportError = true } = {}) {
+async function loadRaceConfig({
+  reportError = true,
+  reportRaceMismatch = true
+} = {}) {
   const requestId = ++raceConfigRequest;
   publishedConfig = null;
   publishedConfigError = strings.configLoadError;
@@ -335,7 +338,11 @@ async function loadRaceConfig({ reportError = true } = {}) {
       return false;
     }
     publishedConfig = config;
-    if (activeSession && activeSession.raceId !== config.raceId) {
+    if (
+      reportRaceMismatch &&
+      activeSession &&
+      activeSession.raceId !== config.raceId
+    ) {
       setStatus(strings.newRacePublished);
     }
     return true;
@@ -590,7 +597,10 @@ async function initializeParticipant() {
   }
 
   if (activeSession) {
-    void loadRaceConfig({ reportError: false });
+    void loadRaceConfig({
+      reportError: false,
+      reportRaceMismatch: !hasPayload
+    });
   } else if (!sessionLoadFailed && !storedSessionCorrupt) {
     await loadRaceConfig({ reportError: !hasPayload });
   }

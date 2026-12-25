@@ -1,4 +1,4 @@
-const CACHE_NAME = "schnitzeljagd-shell-v11";
+const CACHE_NAME = "schnitzeljagd-shell-v13";
 const CACHE_PREFIX = "schnitzeljagd-shell-";
 const SHELL_URLS = [
   "./",
@@ -15,6 +15,7 @@ const SHELL_URLS = [
   "./src/app.js",
   "./src/admin.js",
   "./src/admin-config.js",
+  "./src/admin-generation-store.js",
   "./src/race-config.js",
   "./src/ui/strings.js",
   "./src/ui/admin-strings.js",

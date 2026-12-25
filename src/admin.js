@@ -15,8 +15,16 @@ import {
 } from "./admin-config.js";
 import { validateRaceConfig } from "./race-config.js";
 import { adminStrings } from "./ui/admin-strings.js";
-import { generateRaceSnapshot } from "./race-generation.js";
-import { isSnapshotOutdated } from "./race-generation.js";
+import {
+  generateRaceSnapshot,
+  isSnapshotOutdated
+} from "./race-generation.js";
+import {
+  AdminGenerationStoreError,
+  loadGeneratedSnapshot,
+  saveGeneratedSnapshot,
+  validateGeneratedSnapshot
+} from "./admin-generation-store.js";
 import { renderQrToCanvas } from "./qr-renderer.js";
 import { downloadQrPdf } from "./pdf-export.js";
 import { getApplicationBaseUrl } from "./qr-payload.js";
@@ -47,9 +55,16 @@ let draft = null;
 let storedDraftRecord = null;
 let dirty = false;
 let generatedSnapshot = null;
+let storedGenerationSnapshot = null;
+let generationRecordExists = false;
+let generationStoreReady = false;
 const generationStatus = document.querySelector("#generation-status");
+const savedGenerationStatus = document.querySelector("#saved-generation-status");
 const generationActions = document.querySelector("#generation-actions");
 const qrPreviews = document.querySelector("#qr-previews");
+const restoreGeneratedRace = document.querySelector("#restore-generated-race");
+const replaceGenerationDialog = document.querySelector("#replace-generation-dialog");
+const generateRaceButton = document.querySelector("#generate-race");
 const updateNotice = document.querySelector("#update-notice");
 const updateMessage = document.querySelector("#update-message");
 const updateApplication = document.querySelector("#update-application");
@@ -108,6 +123,70 @@ function invalidateGeneratedArtifacts() {
   generationStatus.textContent =
     "Die zuvor generierte Schnitzeljagd ist veraltet. Bitte erneut generieren.";
   generationStatus.className = "generation-status generation-status-outdated";
+}
+
+function getGenerationStoreErrorMessage(error) {
+  if (!(error instanceof AdminGenerationStoreError)) {
+    return adminStrings.generationFailed;
+  }
+  const messages = {
+    unavailable: adminStrings.generationUnavailable,
+    "open-failed": adminStrings.generationOpenFailed,
+    blocked: adminStrings.generationBlocked,
+    "read-failed": adminStrings.generationReadFailed,
+    "transaction-failed": adminStrings.generationTransactionFailed,
+    "quota-exceeded": adminStrings.generationQuotaExceeded,
+    corrupt: adminStrings.generationCorrupt,
+    "unsupported-version": adminStrings.generationUnsupported
+  };
+  return messages[error.code] || adminStrings.generationTransactionFailed;
+}
+
+function setSavedGenerationState(status, available = false) {
+  savedGenerationStatus.textContent = status;
+  savedGenerationStatus.className = "save-status";
+  savedGenerationStatus.classList.add(
+    status === adminStrings.generationSaveFailed ||
+      status === adminStrings.generationCorrupt ||
+      status === adminStrings.generationUnsupported
+      ? "save-status-error"
+      : "save-status-saved"
+  );
+  restoreGeneratedRace.hidden = !available;
+}
+
+async function checkSavedGenerationSnapshot() {
+  try {
+    storedGenerationSnapshot = await loadGeneratedSnapshot();
+    generationStoreReady = true;
+    generationRecordExists = Boolean(storedGenerationSnapshot);
+    setSavedGenerationState(
+      storedGenerationSnapshot
+        ? adminStrings.generationAvailable
+        : adminStrings.generationNone,
+      Boolean(storedGenerationSnapshot)
+    );
+  } catch (error) {
+    storedGenerationSnapshot = null;
+    generationRecordExists = error instanceof AdminGenerationStoreError &&
+      ["corrupt", "unsupported-version"].includes(error.code);
+    generationStoreReady = generationRecordExists;
+    generateRaceButton.disabled = !generationStoreReady;
+    const message = getGenerationStoreErrorMessage(error);
+    setSavedGenerationState(
+      generationRecordExists ? message : adminStrings.generationSaveFailed
+    );
+    showErrors([message]);
+  }
+}
+
+function confirmGenerationReplacement() {
+  return new Promise((resolve) => {
+    replaceGenerationDialog.addEventListener("close", () => {
+      resolve(replaceGenerationDialog.returnValue === "replace");
+    }, { once: true });
+    replaceGenerationDialog.showModal();
+  });
 }
 
 raceNameInput.addEventListener("input", () => {
@@ -322,6 +401,7 @@ async function initialize() {
       : adminStrings.unsavedChanges
     );
     updateConflictWarning();
+    await checkSavedGenerationSnapshot();
   } catch (error) {
     console.error(error);
     draftStatus.textContent = adminStrings.loadingFailed;
@@ -470,6 +550,63 @@ document.querySelector("#load-published").addEventListener("click", () => {
   showErrors([]);
 });
 
+document.querySelector("#cancel-generation-replacement").addEventListener("click", () => {
+  replaceGenerationDialog.close("cancel");
+});
+
+document.querySelector("#confirm-generation-replacement").addEventListener("click", () => {
+  replaceGenerationDialog.close("replace");
+});
+
+restoreGeneratedRace.addEventListener("click", async () => {
+  if (
+    dirty &&
+    !window.confirm(adminStrings.generationRestoreConfirmation)
+  ) {
+    return;
+  }
+
+  try {
+    const snapshot = await loadGeneratedSnapshot();
+    if (!snapshot) {
+      generationStoreReady = true;
+      generationRecordExists = false;
+      storedGenerationSnapshot = null;
+      setSavedGenerationState(adminStrings.generationMissing);
+      showErrors([adminStrings.generationMissing]);
+      return;
+    }
+
+    await validateGeneratedSnapshot(snapshot, window.crypto);
+    storedGenerationSnapshot = snapshot;
+    generationStoreReady = true;
+    generationRecordExists = true;
+    generatedSnapshot = snapshot;
+    draft = deepClone(snapshot.sourceDraft);
+    dirty = true;
+    renderDraft();
+    setSaveStatus(adminStrings.unsavedChanges);
+    draftStatus.textContent = adminStrings.generationRestored;
+    draftStatus.className = "status-banner status-draft";
+    setSavedGenerationState(adminStrings.generationAvailable, true);
+    generationStatus.textContent = adminStrings.generationNotPublished;
+    generationStatus.className = "generation-status generation-status-generated";
+    generationActions.hidden = false;
+    renderQrPreviews(snapshot);
+    showErrors([]);
+  } catch (error) {
+    generatedSnapshot = null;
+    generationStoreReady = error instanceof AdminGenerationStoreError &&
+      ["corrupt", "unsupported-version"].includes(error.code);
+    generateRaceButton.disabled = !generationStoreReady;
+    generationActions.hidden = true;
+    qrPreviews.replaceChildren();
+    const message = getGenerationStoreErrorMessage(error);
+    setSavedGenerationState(message);
+    showErrors([message]);
+  }
+});
+
 function renderQrPreviews(snapshot) {
   qrPreviews.replaceChildren();
 
@@ -500,20 +637,31 @@ function renderQrPreviews(snapshot) {
   }
 }
 
-document.querySelector("#generate-race").addEventListener("click", async () => {
+generateRaceButton.addEventListener("click", async () => {
+  if (!generationStoreReady) {
+    showErrors([adminStrings.generationReadFailed]);
+    return;
+  }
+
+  if (
+    generationRecordExists &&
+    !await confirmGenerationReplacement()
+  ) {
+    return;
+  }
+
   readDraftFromForm();
   const errors = validateAdministrationDraft(draft);
   showErrors(errors);
   if (errors.length > 0) {
-    generationStatus.textContent =
-      "Die Schnitzeljagd konnte nicht generiert werden. Bitte korrigieren Sie die Angaben.";
+    generationStatus.textContent = adminStrings.generationInvalid;
     generationStatus.className = "generation-status generation-status-outdated";
     return;
   }
 
-  generationStatus.textContent = "Schnitzeljagd wird sicher generiert…";
+  generateRaceButton.disabled = true;
+  generationStatus.textContent = adminStrings.generationInProgress;
   generationStatus.className = "generation-status";
-  generationActions.hidden = true;
 
   try {
     const baseUrl = getApplicationBaseUrl(window.location);
@@ -527,20 +675,28 @@ document.querySelector("#generate-race").addEventListener("click", async () => {
       throw new Error(validation.errors.join(" "));
     }
 
+    await saveGeneratedSnapshot(snapshot, window.indexedDB, window.crypto);
+
+    storedGenerationSnapshot = snapshot;
+    generationRecordExists = true;
     generatedSnapshot = snapshot;
-    generationStatus.textContent =
-      "Generierte Schnitzeljagd – noch nicht veröffentlicht.";
+    setSavedGenerationState(adminStrings.generationSaved, true);
+    generationStatus.textContent = adminStrings.generationNotPublished;
     generationStatus.className = "generation-status generation-status-generated";
     generationActions.hidden = false;
     renderQrPreviews(snapshot);
+    showErrors([]);
   } catch (error) {
-    console.error(error);
-    generatedSnapshot = null;
-    generationActions.hidden = true;
-    qrPreviews.replaceChildren();
-    generationStatus.textContent =
-      "Die Schnitzeljagd konnte nicht generiert werden. Bitte prüfen Sie Browser-Unterstützung und Angaben.";
+    const message = getGenerationStoreErrorMessage(error);
+    generationStatus.textContent = message;
     generationStatus.className = "generation-status generation-status-outdated";
+    setSavedGenerationState(
+      adminStrings.generationSaveFailed,
+      Boolean(storedGenerationSnapshot)
+    );
+    showErrors([message]);
+  } finally {
+    generateRaceButton.disabled = false;
   }
 });
 

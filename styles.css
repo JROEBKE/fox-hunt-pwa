@@ -360,6 +360,21 @@ main {
   border-color: #174a5b;
 }
 
+dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  border: 1px solid #8bb0b9;
+  border-radius: 0.6rem;
+  color: #173c48;
+}
+
+dialog::backdrop {
+  background: rgb(13 31 37 / 65%);
+}
+
+dialog h2 {
+  margin-top: 0;
+}
+
 .generation-status {
   margin: 0 0 1rem;
   padding: 0.75rem;

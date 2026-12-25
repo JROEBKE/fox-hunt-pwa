@@ -118,6 +118,8 @@
         <section class="configuration-section generation-section" aria-labelledby="generation-heading">
           <h2 id="generation-heading">Generierung</h2>
           <p id="generation-status" role="status" aria-live="polite">Noch keine Schnitzeljagd generiert.</p>
+          <p id="saved-generation-status" class="save-status" role="status" aria-live="polite">Gespeicherte Schnitzeljagd wird geprüft…</p>
+          <button id="restore-generated-race" class="secondary-button" type="button" hidden>Gespeicherte Schnitzeljagd laden</button>
           <button id="generate-race" class="primary-button" type="button">Schnitzeljagd generieren</button>
           <div id="generation-actions" class="admin-actions" hidden>
             <button id="download-config" class="secondary-button" type="button">Konfiguration herunterladen</button>
@@ -126,6 +128,16 @@
           <div id="qr-previews" class="qr-preview-grid" aria-label="QR-Codes der generierten Schnitzeljagd"></div>
         </section>
       </form>
+      <dialog id="replace-generation-dialog" aria-labelledby="replace-generation-heading">
+        <h2 id="replace-generation-heading">Gespeicherte Schnitzeljagd ersetzen?</h2>
+        <p>Eine bereits generierte Schnitzeljagd ist gespeichert.</p>
+        <p>Wenn du eine neue Schnitzeljagd generierst, werden die bisherigen QR-Codes und Stationskennungen ersetzt.</p>
+        <p>Möchtest du fortfahren?</p>
+        <div class="admin-actions">
+          <button id="cancel-generation-replacement" class="secondary-button" type="button">Abbrechen</button>
+          <button id="confirm-generation-replacement" class="danger-button" type="button">Neu generieren</button>
+        </div>
+      </dialog>
     </main>
 
     <noscript>

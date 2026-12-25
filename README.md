@@ -1,6 +1,6 @@
 # Schnitzeljagd PWA
 
-**Status: Phase 4 offline support and hardening.**
+**Status: Phase 5 automated browser functional testing.**
 
 A privacy-first, static, open-source QR scavenger hunt PWA for invited participants. User-facing content is German; technical documentation and source code are English.
 
@@ -12,23 +12,23 @@ A privacy-first, static, open-source QR scavenger hunt PWA for invited participa
 - Config validation and race-ID mismatch validation
 - `noindex,nofollow` HTML metadata and a restrictive `robots.txt`
 - MIT license and dependency audit note
-- Node.js built-in unit tests
+- Node.js built-in unit tests and isolated Playwright browser tests
 - Phase 2A local draft management
-- Phase 2B secure race generation, QR previews, JSON download and printable PDF export
+- Phase 2B secure race generation, persistent local snapshots, QR previews, JSON download and printable PDF export
 - Phase 3A participant session engine, QR validation, timing, IndexedDB persistence and reset
 - Phase 3B mobile participant dashboard, local camera scanning, scan history, PNG results and native sharing
 - Phase 4 versioned offline shell, explicit service-worker update lifecycle, stronger local session validation, and offline continuation of active races
 
 ## Architecture
 
-The application uses static HTML, CSS, and vanilla JavaScript. Browser-native APIs are preferred. Participant progress remains in IndexedDB and is never sent to a server. The race is defined by a static `race.config.json`; public station entries contain SHA-256 commitments, not raw station secrets. The service worker, manifest, and QR URLs are relative to the application directory, including a GitHub Pages project subpath.
+The application uses static HTML, CSS, and vanilla JavaScript. Browser-native APIs are preferred. Participant progress and generated administration snapshots use separate IndexedDB databases; administration drafts use `localStorage`. None is sent to a server. The race is defined by a static `race.config.json`; public station entries contain SHA-256 commitments, not raw station secrets. The service worker, manifest, and QR URLs are relative to the application directory, including a GitHub Pages project subpath.
 
 ## Requirements
 
 - A modern browser with ES modules, Web Crypto, IndexedDB, Service Workers, Canvas, and secure-context support (HTTPS or localhost)
-- Node.js 18 or newer for tests and the optional local server
+- Node.js 18 or newer for the optional local server and unit tests; Node.js 20 or newer for Playwright
 
-Phase 2B vendors the MIT-licensed QR Code Generator source in `vendor/qrcode.mjs`; the vendored file does not record an upstream package version. Phase 3B vendors `jsQR` 1.4.0 as a local Apache-2.0 fallback for browsers without the native `BarcodeDetector` API. Neither library is loaded from a CDN. There are no third-party package dependencies in `package.json`; license and provenance details are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Phase 2B vendors the MIT-licensed QR Code Generator source in `vendor/qrcode.mjs`; the vendored file does not record an upstream package version. Phase 3B vendors `jsQR` 1.4.0 as a local Apache-2.0 fallback for browsers without the native `BarcodeDetector` API. Neither library is loaded from a CDN. `@playwright/test` is an Apache-2.0 development-only dependency for browser testing; no npm package is required by the production PWA. License and provenance details are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 PWA installation assets include standard and maskable PNG icons for 192-pixel and 512-pixel sizes.
 
@@ -70,9 +70,18 @@ https://<deployment>/index.html?v=1&race=<raceId>&station=<stationId>#secret=<se
 
 Fragments are not sent to the hosting server. Static QR URLs must use the deployment origin and project path; no QR content is transmitted to an external service.
 
+Generated race snapshots are stored in the dedicated `schnitzeljagd-admin` IndexedDB database, separate from the participant database and administration drafts in `localStorage`. The versioned snapshot contains the source draft context, public config, generated IDs and secrets, and exact QR payloads. On later visits, choose “Gespeicherte Schnitzeljagd laden” to restore that generation and its matching configuration context; the app validates the schema, source fingerprint, race/station identifiers, SHA-256 commitments, and QR payload relationships before offering it. Restoring does not regenerate identifiers or payloads. JSON and PDF downloads then use the restored snapshot.
+
+Generating while a snapshot is present requires confirmation before replacement. The new snapshot replaces the previous record in one IndexedDB transaction only after generation and validation succeed; a failed write preserves the prior snapshot. Editing the administration draft invalidates currently displayed artifacts but does not delete the saved snapshot. Browser storage can be unavailable, cleared, or evicted, and access to the browser profile can expose locally stored station secrets. The snapshot is local storage, not a backup or encrypted secret store.
+
+| IndexedDB database | Object store / key | Stored value |
+| --- | --- | --- |
+| `schnitzeljagd-admin` (version 1) | `generated-races` / `latest` | Versioned immutable generated snapshot: source draft/fingerprint, generation timestamp, public configuration, station identifiers/secrets, and QR payloads |
+| `schnitzeljagd-participant` | `race-sessions` / `active` | Participant progress and the validated race-configuration snapshot |
+
 The local PDF has one A4 portrait page per station. It contains the race name, station label and name, a high-contrast QR code, and a German scanning instruction. Downloaded files are not published automatically.
 
-The operator manually replaces `race.config.json` in the repository and distributes the matching printed QR set. Generating or downloading does not publish or change the current race.
+The operator manually replaces `race.config.json` in the repository and distributes the matching printed QR set. The stored local snapshot does not publish or change the current race; publish the matching public JSON and keep the secret-bearing QR/PDF files private until intended distribution.
 
 Alternative servers may be used, but HTTPS is required to test service-worker behavior outside localhost. A public static server must also serve `race.config.json` with a suitable JSON content type.
 
@@ -102,7 +111,38 @@ Run all unit tests:
 npm test
 ```
 
-The suite covers configuration and administration behavior, race generation and QR compatibility, participant state transitions and persistence, offline snapshot restoration, corrupted-session handling, dashboard view models, station counts, scan history disclosure markup, success-notification gating and timeout/replacement behavior, service-worker installation and update acceptance, scanner permissions and cleanup, PNG data generation, and share fallback behavior. Browser camera access itself is not simulated as a physical camera by the Node tests.
+The Node suite covers configuration and administration logic, race generation and QR compatibility, persistent generation snapshot integrity/error handling/atomic replacement, participant state transitions and persistence, offline snapshots, session validation, view models, notifications, service-worker behavior, scanner API handling, and PNG/share logic.
+
+Run repeatable browser-based functional tests with a Playwright-managed Chromium installation:
+
+```powershell
+npm install
+npx playwright install chromium
+npm run test:browser
+```
+
+Run unit and browser tests together:
+
+```powershell
+npm run test:all
+```
+
+On managed Windows systems where Node.js does not automatically trust the Windows certificate store, install the browser with Node's system-CA option:
+
+```powershell
+node --use-system-ca .\node_modules\playwright\cli.js install chromium
+```
+
+The Playwright configuration is isolated in `playwright.config.js`. Tests use deterministic race configuration and QR-secret fixtures from `browser-tests/`, intercept `race.config.json` only in the test browser context, and create a fresh browser context with cleared localStorage and IndexedDB for every test. They cover administration drafts/conflicts/generation, reload restoration of the exact generated snapshot, replacement confirmation, JSON/PDF downloads, and participant start, timing, scan validation, finish gating, reload, offline continuation, notifications, history, PNG export, reset, legal links, and noindex metadata. Race generation itself intentionally uses secure random identifiers; tests assert its output rather than replacing cryptographic randomness. These are browser workflow tests, not browser-process-restart, physical camera, Android/iOS, screen-reader, print-readability, or native share-sheet tests.
+
+If a Playwright-managed Chromium download is unavailable, an installed Chromium-compatible browser can be selected with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`:
+
+```powershell
+$env:PLAYWRIGHT_CHROMIUM_EXECUTABLE = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+npm run test:browser
+```
+
+Browser downloads and reports are development artifacts and are excluded from version control.
 
 ## Configuration
 
@@ -112,7 +152,7 @@ The suite covers configuration and administration behavior, race generation and 
 
 ### Offline architecture and exact behavior
 
-The service worker installs a versioned cache containing the participant and administration HTML, the complete local JavaScript import graph, CSS, manifest, icons, locally bundled QR libraries, and the Datenschutz/Impressum pages. Same-origin shell requests are served from the active worker's cache first. A navigation containing START QR parameters uses the cached `index.html` shell while retaining the URL parameters for the app. `race.config.json` is always fetched with `no-store` and is never cached, preventing an old published race from being used to start a new race accidentally.
+The service worker installs a versioned cache containing the participant and administration HTML, the complete local JavaScript import graph, CSS, manifest, icons, locally bundled QR libraries, and the Datenschutz/Impressum pages. Same-origin shell requests are served from the active worker's cache first. A navigation containing START QR parameters uses the cached `index.html` shell while retaining the URL parameters for the app. `race.config.json` is always fetched with `no-store` and is never cached, preventing an old published race from being used to start a new race accidentally. Generated administration snapshots use a separate IndexedDB database and are not part of the service-worker cache; browser storage eviction or profile deletion can remove them.
 
 | Scenario | Behavior |
 | --- | --- |
@@ -150,10 +190,10 @@ GitHub Pages may log visitor IP addresses. The legal views must be completed and
 
 ## Testing and manual verification
 
-Run the complete unit suite and syntax-check commands:
+Run all automated tests and syntax-check commands:
 
 ```powershell
-npm test
+npm run test:all
 Get-ChildItem -Recurse -Filter *.js | Where-Object { $_.FullName -notmatch '\\node_modules\\' } | ForEach-Object { node --check $_.FullName }
 git -c core.whitespace=cr-at-eol diff --check
 ```

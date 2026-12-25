@@ -1,0 +1,62 @@
+# Requirements Traceability
+
+This matrix maps the reconciled requirements in [REQUIREMENTS.md](./REQUIREMENTS.md) to implementation and evidence. Status is conservative:
+
+- **Passed** — acceptance is supported by automated evidence or an executed manual check.
+- **Failed** — available evidence shows a requirement is unmet.
+- **Not tested** — evidence is incomplete or absent for the requirement's full acceptance criteria.
+- **Not applicable** — the requirement does not apply to the current product/scope.
+
+The Node unit suite is invoked with `npm test`; browser workflows use the dedicated Playwright project via `npm run test:browser`. The latest complete run on 2026-12-25 completed **93 unit tests and 6 browser tests, all passing**, using Playwright 1.66.1 and Chromium 161.0.8219.4. The deterministic browser fixture is isolated from the published race config and browser storage. Browser tests do not represent physical camera/device tests. See [RELEASE_CHECKLIST.md](./RELEASE_CHECKLIST.md).
+
+## Functional requirements
+
+| ID | Implementation | Automated tests | Manual verification | Status |
+|---|---|---|---|---|
+| FR-01 | `race.config.json`, `schema/race.config.schema.json`, `src/race-config.js`, `scripts/serve.js` | `tests/race-config.test.js`: example config validation; `tests/foundation.test.js`: server path traversal checks | Local server route exercised; deployed host not checked | Passed |
+| FR-02 | `admin.html`, `src/admin.js`, `src/admin-config.js` | `tests/admin-config.test.js`: loading/editing/station-count cases; `tests/foundation.test.js`: admin controls; `browser-tests/administration.spec.js`: station add/remove and numbering | Browser test exercised station editing and dynamic count; maximum-duration editing/display remains unverified | Not tested |
+| FR-03 | `admin.html`, `src/admin.js`, `src/admin-config.js` | `tests/admin-config.test.js`: persistence and empty-name rejection; `browser-tests/administration.spec.js`: actual UI edit/save/reload/load/discard | Browser workflow verified the race-name value through save, reload, load, and discard | Passed |
+| FR-04 | `src/admin-config.js`, `src/admin.js`, `admin.html` | `tests/admin-config.test.js`: draft persistence, missing/corrupt data, storage failure; `browser-tests/administration.spec.js`: explicit save/load and confirmation | Browser verified save/load across page reload and protects unsaved edits with confirmation; full browser-process restart was not tested | Not tested |
+| FR-05 | `src/admin-config.js`, `src/admin.js`, `admin.html` | `tests/admin-config.test.js`: published restore/removal; `browser-tests/administration.spec.js`: confirmed discard restores published values | Browser confirmed the discard dialog and published race/station restoration | Passed |
+| FR-06 | `src/admin-config.js`, `src/admin.js`, `admin.html` | `tests/admin-config.test.js`: published baseline conflict; `browser-tests/administration.spec.js`: conflict warning and both recovery choices | Browser verified continuing the saved draft and loading a changed published baseline | Passed |
+| FR-07 | `src/crypto-identifiers.js`, `src/race-generation.js`, `src/admin.js` | `tests/phase2b.test.js`: secure randomness, commitments, generation snapshots; `browser-tests/administration.spec.js`: generated ID differs from fixture | No real-world entropy audit performed; no claim beyond Web Crypto API use | Passed |
+| FR-08 | `schema/race.config.schema.json`, `src/race-config.js`, `src/config-download.js` | `tests/race-config.test.js`: schema, unknown properties, raw secret rejection; `tests/phase2b.test.js`: generated config and no raw secrets | No separate schema validator in deployment | Passed |
+| FR-09 | `src/race-generation.js`, `src/qr-payload.js`, `src/qr-renderer.js`, `src/pdf-export.js`, `src/config-download.js` | `tests/phase2b.test.js`: payloads/snapshots/PDF consistency; `browser-tests/administration.spec.js`: QR previews, public JSON excludes fixture secrets, PDF pages share generated race ID | Printed QR readability not checked | Passed |
+| FR-10 | `src/admin.js`, `src/config-download.js`, `README.md` | `tests/foundation.test.js`: download controls; source has no server publication workflow | Manual publication to a deployment not performed | Passed |
+| FR-11 | `src/race-engine.js`, `src/app.js`, `src/qr-payload.js` | `tests/phase3a.test.js`: valid START validation; `browser-tests/participant.spec.js`: deterministic START URL initializes and starts timer | Native camera launch on Android/iOS not tested | Passed |
+| FR-12 | `src/race-engine.js`, `src/qr-payload.js`, `src/camera-scanner.js` | Unit payload/secret/race validation; `browser-tests/participant.spec.js`: wrong-secret QR and duplicate station URL do not advance | Physical camera scanning and permission prompts not tested | Passed |
+| FR-13 | `src/race-engine.js`, `src/race-state.js`, `src/participant-store.js`, `src/app.js` | `tests/phase3a.test.js`: finish gate and persistence; `browser-tests/participant.spec.js`: early FINISH rejected, retry after all stations completes, reload restores completion | Physical QR scan not tested | Passed |
+| FR-14 | `src/race-state.js`, `src/participant-view.js`, `src/app.js` | `tests/phase3a.test.js`: count invariants; `browser-tests/participant.spec.js`: deterministic 0/3, 1/3, 2/3 and 3/3 workflow | No separate manual test for every station count | Passed |
+| FR-15 | `src/elapsed-ticker.js`, `src/race-state.js`, `src/app.js` | `tests/phase3a.test.js`: timestamp-derived ticks; `browser-tests/participant.spec.js`: fake-clock time advances without scans | Physical device/browser-process restart not tested | Passed |
+| FR-16 | `src/participant-view.js`, `src/app.js`, `index.html` | `tests/phase3b.test.js`: view model, station overview, scan history and duration fields; `tests/foundation.test.js`: participant markup | Browser snapshot checked running/completed views; accessibility and device layout not audited | Passed |
+| FR-17 | `src/race-state.js`, `src/participant-view.js`, `src/app.js` | `tests/phase3a.test.js`: max-duration calculation; `tests/phase3b.test.js`: warning and final duration | No manual time-limit run recorded | Passed |
+| FR-18 | `src/app.js`, `src/participant-store.js`, `index.html` | `tests/phase3a.test.js`: reset storage; `browser-tests/participant.spec.js`: cancel/confirm reset dialog and clear completed session | Browser verified completed-session reset; reset before a race starts was not separately tested | Not tested |
+| FR-19 | `src/result-export.js`, `src/app.js` | `tests/phase3b.test.js`: PNG generation/dimensions/download; `browser-tests/participant.spec.js`: downloaded PNG signature online and offline | Native sharing and Android/iOS image handling not tested | Passed |
+| FR-20 | `src/participant-notifications.js`, `src/status-notification.js`, `src/app.js`, `index.html` | `tests/phase3b.test.js`: exact messages/gating/timeout/replacement; `browser-tests/participant.spec.js`: success/error messages, replacement deadline, timeout, and no success replay after reload | Screen-reader announcement and reduced-motion behavior not manually audited | Passed |
+| FR-21 | `index.html`, `src/app.js`, `styles.css` | `tests/phase3b.test.js`: disclosure markup; `browser-tests/participant.spec.js`: collapsed default after START/reload and open/close preserving four chronological events | Keyboard/touch use by assistive technology not manually audited | Passed |
+| FR-22 | `index.html`, `admin.html`, `privacy.html`, `imprint.html`, `sw.js` | Existing route unit checks; `browser-tests/participant.spec.js`: legal links and noindex on all four routes, no admin link in participant view | Offline legal pages checked in the browser test; deployed routes not checked | Passed |
+| FR-23 | `sw.js`, `src/app.js`, `src/race-state.js`, `src/participant-store.js` | `tests/phase3a.test.js`: offline snapshot; `browser-tests/participant.spec.js`: installed worker, deterministic active IndexedDB snapshot, offline scans/finish, PNG, reset, legal pages, and fresh START rejection | External-camera handoff and installed Android/iOS behavior remain device tests | Not tested |
+| FR-24 | `src/ui/strings.js`, `src/app.js`, `src/camera-scanner.js`, `src/participant-store.js`, `src/result-export.js` | Partial unit coverage; `browser-tests/participant.spec.js`: invalid secret, early FINISH, reset, and fresh offline START errors in German | Camera permission, storage failure, and export failure messages not manually checked | Not tested |
+| FR-25 | `src/admin-generation-store.js`, `src/admin.js`, `src/race-generation.js`, `admin.html`, `sw.js` | `tests/admin-generation-store.test.js`: exact secrets/payload/config/PDF restoration, version/config/commitment/QR validation, corrupt-record retention, DB separation, and atomic quota-failure replacement; `browser-tests/administration.spec.js`: reload restore, same JSON/PDF, artifact invalidation, overwrite cancellation/confirmation, and fresh identifiers | Browser-process restart and storage-eviction behavior are not claimed | Passed |
+
+## Non-functional requirements
+
+| ID | Implementation | Automated tests | Manual verification | Status |
+|---|---|---|---|---|
+| NFR-01 | `package.json`, static HTML, browser storage modules, `scripts/serve.js` | Source and package inspection; `tests/foundation.test.js` path tests | Local server operated without a backend | Passed |
+| NFR-02 | `src/crypto-identifiers.js`, `src/race-config.js`, `src/qr-payload.js`, `src/race-engine.js` | `tests/phase2b.test.js`: secure IDs, commitments and QR limits; `tests/phase3a.test.js`: race/secret checks; `tests/race-config.test.js`: secrets absent | No adversarial security audit; local tampering/QR sharing remain documented limitations | Passed |
+| NFR-03 | HTML metadata, `robots.txt`, legal views, camera/storage modules | `tests/foundation.test.js`: noindex, robots, legal links, no sitemap | Privacy/imprint content and the generic event-safety note were not reviewed for the actual operator/event | Failed — legal placeholders remain; event-safety text is present but unreviewed |
+| NFR-04 | `styles.css`, semantic HTML, status regions and responsive layout | Structural/accessibility markup checks in `tests/foundation.test.js` and `tests/phase3b.test.js`; no WCAG conformance suite | WCAG 2.2 AA, Android, iOS, camera, update-device, and print checks remain outstanding | Not tested |
+| NFR-05 | `src/ui/strings.js`, German HTML/UI, English README and technical docs | No whole-repository localization audit test | Spot checks only; complete user-facing language audit not recorded | Not tested |
+| NFR-06 | `package.json`, `vendor/`, `THIRD_PARTY_NOTICES.md` | No runtime package dependencies in manifest; `tests/foundation.test.js` validates local QR assets | Exact upstream version/provenance of `vendor/qrcode.mjs` remains unknown | Passed — license notices exist; provenance remains a release risk |
+| NFR-07 | `package.json`, `playwright.config.js`, `browser-tests/`, `README.md` | `npm run test:all`: 93 Node tests and 6 Playwright functional tests pass. Coverage includes administration edit/station/draft/conflict/generate/persist/restore/download; participant START/timer/scan validation/finish/reload/reset/PNG/offline; legal links and noindex. | Browser workflows ran on local Chromium; physical-device/manual checks remain pending under NFR-04 | Passed |
+| NFR-08 | `LICENSE`, `README.md`, `THIRD_PARTY_NOTICES.md` | Documentation/source inspection | None required | Passed |
+| NFR-09 | Relative URLs in `manifest.webmanifest`, `sw.js`, QR generation | `tests/phase2b.test.js`: project-path QR URL; `tests/foundation.test.js`: local runtime precache coverage | No GitHub Pages deployment or crawler check | Not tested |
+
+## Coverage summary
+
+- **34** requirements are identified and mapped: 25 functional and 9 non-functional.
+- **24 Passed**, **1 Failed**, **9 Not tested**, **0 Not applicable**.
+- “Not tested” means at least one measurable acceptance criterion lacks evidence; listed unit coverage may still exist for part of that requirement.
+- Notable requirements without sufficient end-to-end or manual coverage: FR-02 maximum-duration administration UI, FR-04 browser-process restart persistence, FR-18 reset-before-start, FR-23 external-camera/installed-device behavior, FR-24 all German failure paths, FR-25 browser-process restart/storage-eviction behavior, and NFR-04/NFR-05/NFR-09.
+- Known failed acceptance: NFR-03 operator-specific legal content and event-safety review.

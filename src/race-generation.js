@@ -3,7 +3,9 @@ import {
   sha256Hex
 } from "./crypto-identifiers.js";
 import { createQrPayloadUrl } from "./qr-payload.js";
-import { createDraftFingerprint } from "./admin-config.js";
+import { createDraftFingerprint, deepClone } from "./admin-config.js";
+
+export const GENERATED_SNAPSHOT_VERSION = 1;
 
 function deepFreeze(value) {
   if (!value || typeof value !== "object" || Object.isFrozen(value)) {
@@ -94,9 +96,11 @@ export async function generateRaceSnapshot({
   };
 
   const snapshot = {
+    snapshotVersion: GENERATED_SNAPSHOT_VERSION,
     config,
     qrArtifacts,
     secrets,
+    sourceDraft: deepClone(draft),
     sourceFingerprint: createDraftFingerprint(draft),
     generatedAt: new Date().toISOString()
   };
