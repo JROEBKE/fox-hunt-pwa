@@ -14,6 +14,7 @@ import { createRaceConfigJson } from "../src/config-download.js";
 import { createQrPdf } from "../src/pdf-export.js";
 import { createQrPayloadUrl } from "../src/qr-payload.js";
 import { generateRaceSnapshot } from "../src/race-generation.js";
+import { createDraftFingerprint } from "../src/admin-config.js";
 
 function createDraft() {
   return {
@@ -228,8 +229,12 @@ test("QR-logo option persists in generations while legacy snapshots remain valid
   legacyDraft.welcomeText = "Willkommen";
   legacyDraft.logoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
   const legacy = await generateSnapshot(legacyDraft);
-  assert.equal(Object.hasOwn(legacy.sourceDraft, "qrLogoEnabled"), false);
-  assert.equal(await validateGeneratedSnapshot(legacy), true);
+  assert.equal(legacy.sourceDraft.qrLogoEnabled, true);
+
+  const oldSnapshot = JSON.parse(JSON.stringify(legacy));
+  delete oldSnapshot.sourceDraft.qrLogoEnabled;
+  oldSnapshot.sourceFingerprint = createDraftFingerprint(oldSnapshot.sourceDraft);
+  assert.equal(await validateGeneratedSnapshot(oldSnapshot), true);
 });
 
 test("snapshot validation checks its version and race, station, commitment, and QR relationships", async () => {

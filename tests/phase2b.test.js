@@ -102,8 +102,11 @@ test("generated race is valid, immutable, and has no raw public secrets", async 
 
     assert.equal(snapshot.config.welcomeText, draft.welcomeText);
     assert.equal(snapshot.config.logoDataUrl, draft.logoDataUrl);
+    assert.equal(snapshot.config.participantLogoEnabled, true);
     assert.equal(snapshot.config.qrLogoDataUrl, draft.qrLogoDataUrl);
-    assert.equal(snapshot.config.illustrationUrl, draft.illustrationUrl);
+    assert.equal(snapshot.sourceDraft.qrLogoEnabled, true);
+    assert.equal(snapshot.config.illustrationUrl, undefined);
+    assert.equal(snapshot.sourceDraft.illustrationUrl, draft.illustrationUrl);
     assert.equal(snapshot.sourceDraft.logoDataUrl, draft.logoDataUrl);
     assert.deepEqual(validateRaceConfig(snapshot.config), { valid: true, errors: [] });
   });
@@ -245,7 +248,7 @@ test("QR render plan preserves payload, quiet zone, logo centering, and aspect r
 
   assert.ok(branded.matrix.length >= standard.matrix.length);
   assert.equal(standard.quietZone, 4);
-  assert.ok(placement.width <= 512 * 0.15);
+  assert.equal(placement.width, 512 * 0.25);
   assert.equal(placement.x + placement.width / 2, 256);
   assert.equal(placement.y + placement.height / 2, 256);
   assert.ok(Math.abs(placement.imageWidth / placement.imageHeight - 2) < 0.0001);
@@ -274,6 +277,13 @@ test("PDF contains one A4 page per generated station", async () => {
   assert.equal((pdf.match(/\/Type \/Page\b/g) || []).length, 22);
   assert.match(pdf, /START/);
   assert.match(pdf, /FINISH/);
+  assert.doesNotMatch(pdf, /https?:\/\//);
+  assert.doesNotMatch(pdf, new RegExp(snapshot.config.raceId));
+  const titleLine = pdf.match(/\/F1 18 Tf\n([\d.]+) 790 Td\n(\([^\n]*\)) Tj/);
+  assert.ok(titleLine);
+  assert.equal(Number(titleLine[1]), 194.46);
+  assert.equal(titleLine[2], "(Test-Schnitzeljagd \\226 Start)");
+  assert.doesNotMatch(titleLine[2], /\?/);
 });
 
 test("generated artifacts become outdated after draft changes", async () => {

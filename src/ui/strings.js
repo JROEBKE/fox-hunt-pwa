@@ -14,7 +14,7 @@ export const strings = Object.freeze({
   stateCompleted: "Ergebnis",
   scanButton: "QR-Code scannen",
   resultShare: "Ergebnis teilen",
-  resetButton: "Schnitzeljagd zurücksetzen",
+  resetButton: "Neustart",
   startScanPrompt: "Scanne den ersten QR-Code, um loszulegen.",
   loadingStatus: "Konfiguration wird geladen…",
   offlineRaceUnavailable: "Für einen neuen Start ist die veröffentlichte Schnitzeljagd offline nicht verfügbar. Stelle eine Verbindung her und versuche es erneut.",

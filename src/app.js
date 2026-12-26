@@ -40,8 +40,6 @@ const elements = {
   welcomeText: document.querySelector("#welcome-text"),
   raceLogoContainer: document.querySelector("#race-logo-container"),
   raceLogo: document.querySelector("#race-logo"),
-  raceIllustrationContainer: document.querySelector("#race-illustration-container"),
-  raceIllustration: document.querySelector("#race-illustration"),
   participantAction: document.querySelector("#primary-action"),
   runningSecondaryActions: document.querySelector("#running-secondary-actions"),
   completedSecondaryActions: document.querySelector("#completed-secondary-actions"),
@@ -286,7 +284,10 @@ function renderParticipant() {
   elements.participantAction.disabled = sessionLoadFailed || storedSessionCorrupt;
   elements.welcomeText.textContent = configuration?.welcomeText?.trim() ||
     strings.welcomeDefault;
-  if (configuration?.logoDataUrl) {
+  if (
+    configuration?.logoDataUrl &&
+    configuration.participantLogoEnabled !== false
+  ) {
     elements.raceLogo.src = configuration.logoDataUrl;
     elements.raceLogo.alt = strings.raceLogoAlt;
     elements.raceLogoContainer.hidden = false;
@@ -295,16 +296,6 @@ function renderParticipant() {
     elements.raceLogo.alt = "";
     elements.raceLogoContainer.hidden = true;
   }
-  if (configuration?.illustrationUrl) {
-    if (elements.raceIllustration.getAttribute("src") !== configuration.illustrationUrl) {
-      elements.raceIllustration.src = configuration.illustrationUrl;
-    }
-    elements.raceIllustrationContainer.hidden = false;
-  } else {
-    elements.raceIllustration.removeAttribute("src");
-    elements.raceIllustrationContainer.hidden = true;
-  }
-
   if (previousView !== model.view && isCompleted) {
     elements.stationOverviewDetails.open = false;
     elements.scanHistoryDetails.open = false;

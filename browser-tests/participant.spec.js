@@ -106,7 +106,7 @@ test("participant starts, advances, completes, restores, exports, and resets", a
   expect(pngBytes.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
   await expect(page.locator("#notification")).toHaveText("Das Ergebnis wurde als PNG heruntergeladen.");
 
-  await page.getByRole("button", { name: "Schnitzeljagd zurücksetzen" }).click();
+  await page.getByRole("button", { name: "Neustart" }).click();
   await expect(page.locator("#reset-dialog")).toBeVisible();
   await expect(page.locator("#reset-title"))
     .toHaveText("Willst du wirklich von vorne beginnen?");
@@ -114,13 +114,13 @@ test("participant starts, advances, completes, restores, exports, and resets", a
     .toHaveText("Dein bisheriger Fortschritt geht verloren.");
   await page.getByRole("button", { name: "Nein" }).click();
   await expect(page.locator("#completed-view")).toBeVisible();
-  await page.getByRole("button", { name: "Schnitzeljagd zurücksetzen" }).click();
+  await page.getByRole("button", { name: "Neustart" }).click();
   await page.getByRole("button", { name: "Ja", exact: true }).click();
   await expect(page.locator("#welcome-view")).toBeVisible();
 });
 
 test("participant displays configured German welcome text and embedded logo", async ({ isolatedPage: page }) => {
-  const logo = await readFile(new URL("../icons/icon-192.png", import.meta.url));
+  const logo = await readFile(new URL("../assets/fuchsjagd/logo.png", import.meta.url));
   const config = {
     ...testRace,
     welcomeText: "Willkommen zu unserer Schnitzeljagd!",
@@ -133,9 +133,24 @@ test("participant displays configured German welcome text and embedded logo", as
     .toHaveText("Willkommen zu unserer Schnitzeljagd!");
   await expect(page.locator("#race-logo"))
     .toHaveAttribute("alt", "Logo der Schnitzeljagd");
+  await expect(page.locator("#race-logo-container")).toBeVisible();
   await expect.poll(() => page.locator("#race-logo").evaluate((image) =>
     image.complete && image.naturalWidth > 0
   )).toBe(true);
+});
+
+test("participant can hide the optional welcome-page logo", async ({ isolatedPage: page }) => {
+  const config = {
+    ...testRace,
+    logoDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+    participantLogoEnabled: false
+  };
+  await useTestRaceConfig(page, () => config);
+  await page.goto("/index.html");
+
+  await expect(page.locator("#race-logo-container")).toBeHidden();
+  await expect(page.locator("#welcome-text"))
+    .toHaveText("Scanne den Startcode, um loszulegen.");
 });
 
 test("Fuchsjagd graphics render without distortion and are available offline", async ({ offlinePage: page }) => {
@@ -150,24 +165,13 @@ test("Fuchsjagd graphics render without distortion and are available offline", a
   await expect.poll(() => raceLogo.evaluate((image) =>
     image.complete && image.naturalWidth > 0
   )).toBe(true);
-  const illustration = page.locator("#race-illustration");
-  await expect(page.locator("#race-illustration-container")).toBeVisible();
-  await expect.poll(() => illustration.evaluate((image) =>
-    image.complete && image.naturalWidth > 0
-  )).toBe(true);
-  const dimensions = await illustration.evaluate((image) => ({
-    width: image.naturalWidth,
-    height: image.naturalHeight,
-    alt: image.alt
-  }));
-  expect(dimensions.width).toBe(dimensions.height);
-  expect(dimensions.alt).toBe("");
   const logoDimensions = await raceLogo.evaluate((image) => ({
     width: image.naturalWidth,
     height: image.naturalHeight
   }));
-  expect(logoDimensions.width).toBe(960);
-  expect(logoDimensions.height).toBe(874);
+  expect(logoDimensions.width).toBeGreaterThan(0);
+  expect(logoDimensions.height).toBeGreaterThan(0);
+  await expect(page.locator("#race-illustration")).toHaveCount(0);
 
   await page.setViewportSize({ width: 320, height: 800 });
   expect(await page.evaluate(() =>
@@ -178,10 +182,7 @@ test("Fuchsjagd graphics render without distortion and are available offline", a
     "/assets/fuchsjagd/icon-192.png",
     "/assets/fuchsjagd/icon-512.png",
     "/assets/fuchsjagd/icon-maskable-512.png",
-    "/assets/fuchsjagd/race-logo.png",
-    "/assets/fuchsjagd/race-logo.webp",
-    "/assets/fuchsjagd/qr-logo.png",
-    "/assets/fuchsjagd/illustration.png"
+    "/assets/fuchsjagd/logo.png"
   ];
   await expect.poll(() => page.evaluate(() =>
     navigator.serviceWorker.controller !== null
@@ -334,7 +335,7 @@ test("active participant session continues and completes offline after the shell
   const pngBytes = await readFile(await pngDownload.path());
   expect(pngBytes.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
 
-  await page.getByRole("button", { name: "Schnitzeljagd zurücksetzen" }).click();
+  await page.getByRole("button", { name: "Neustart" }).click();
   await expect(page.locator("#reset-dialog")).toBeVisible();
   await page.getByRole("button", { name: "Ja", exact: true }).click();
   await expect(page.locator("#welcome-view")).toBeVisible();

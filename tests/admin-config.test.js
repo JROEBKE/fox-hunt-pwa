@@ -210,6 +210,24 @@ test("welcome text and logo are retained in draft save/load and fingerprinting",
   ));
 });
 
+test("participant and QR logo defaults are enabled when the default logo exists", () => {
+  const storage = createMemoryStorage();
+  const draft = createDraftFromPublished({
+    ...published,
+    logoDataUrl: "data:image/png;base64,iVBORw0KGgo="
+  });
+
+  assert.equal(draft.participantLogoEnabled, true);
+  assert.equal(draft.qrLogoEnabled, true);
+  draft.participantLogoEnabled = false;
+  draft.qrLogoEnabled = false;
+  assert.deepEqual(validateAdministrationDraft(draft), []);
+  saveDraft(storage, draft, published);
+  const restored = loadDraft(storage);
+  assert.equal(restored.participantLogoEnabled, false);
+  assert.equal(restored.qrLogoEnabled, false);
+});
+
 test("distinct QR logo persists independently and keeps the QR option available", () => {
   const storage = createMemoryStorage();
   const draft = createDraftFromPublished(published);

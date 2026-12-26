@@ -1,8 +1,8 @@
 {
-  "name": "Schnitzeljagd",
-  "short_name": "Schnitzeljagd",
+  "name": "Fuchsjagd",
+  "short_name": "Fuchsjagd",
   "lang": "de",
-  "description": "Eine lokale QR-Schnitzeljagd.",
+  "description": "Eine lokale QR-Fuchsjagd.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

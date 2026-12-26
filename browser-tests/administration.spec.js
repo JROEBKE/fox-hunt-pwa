@@ -86,7 +86,7 @@ test("administration saves, restores, and discards welcome text and a validated 
   await page.locator("#race-logo").setInputFiles({
     name: "logo.png",
     mimeType: "image/png",
-    buffer: await readFile(new URL("../icons/icon-192.png", import.meta.url))
+    buffer: await readFile(new URL("../assets/fuchsjagd/logo.png", import.meta.url))
   });
   await expect(page.locator("#race-logo-preview-container")).toBeVisible();
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
@@ -108,7 +108,7 @@ test("administration saves, restores, and discards welcome text and a validated 
   await expect(page.locator("#race-logo-preview-container")).toBeHidden();
 });
 
-test("Fuchsjagd example keeps its distinct QR logo optional by default", async ({ isolatedPage: page }) => {
+test("Fuchsjagd example enables the bundled logo on the welcome page and QR codes by default", async ({ isolatedPage: page }) => {
   const config = JSON.parse(await readFile(
     new URL("../race.config.json", import.meta.url),
     "utf8"
@@ -117,9 +117,34 @@ test("Fuchsjagd example keeps its distinct QR logo optional by default", async (
   await page.goto("/admin.html");
 
   await expect(page.locator("#race-logo-preview-container")).toBeVisible();
-  await expect(page.locator("#qr-race-logo-preview-container")).toBeVisible();
+  await expect(page.locator("#qr-race-logo-preview-container")).toBeHidden();
+  await expect(page.locator("#participant-logo-enabled")).toBeChecked();
   await expect(page.locator("#qr-logo-enabled")).toBeEnabled();
-  await expect(page.locator("#qr-logo-enabled")).not.toBeChecked();
+  await expect(page.locator("#qr-logo-enabled")).toBeChecked();
+
+  await page.getByRole("button", { name: "Schnitzeljagd generieren" }).click();
+  const generation = await readStoredGenerationSnapshot(page);
+  expect(generation.sourceDraft.participantLogoEnabled).toBe(true);
+  expect(generation.sourceDraft.qrLogoEnabled).toBe(true);
+  expect(generation.config.logoDataUrl).toBe(config.logoDataUrl);
+  expect(generation.config.qrLogoDataUrl).toBeUndefined();
+  for (let index = 0; index < generation.qrArtifacts.length; index += 1) {
+    expect(await decodeQrPreview(page, index)).toBe(generation.qrArtifacts[index].payload);
+  }
+
+  await page.locator("#participant-logo-enabled").uncheck();
+  await expect.poll(async () =>
+    (await readStoredGenerationSnapshot(page)).config.participantLogoEnabled
+  ).toBe(false);
+  const hiddenLogoGeneration = await readStoredGenerationSnapshot(page);
+  expect(hiddenLogoGeneration.config.raceId).toBe(generation.config.raceId);
+  expect(hiddenLogoGeneration.secrets).toEqual(generation.secrets);
+  expect(hiddenLogoGeneration.qrArtifacts).toEqual(generation.qrArtifacts);
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.locator("#save-status")).toHaveText("Entwurf gespeichert");
+  await page.reload();
+  await expect(page.locator("#participant-logo-enabled")).not.toBeChecked();
+  await expect(page.locator("#qr-logo-enabled")).toBeChecked();
 });
 
 test("administration detects a published configuration conflict and offers both choices", async ({ isolatedPage: page }) => {
@@ -159,7 +184,7 @@ test("race generation renders QR previews and downloads matching JSON and PDF", 
   await page.locator("#race-logo").setInputFiles({
     name: "logo.png",
     mimeType: "image/png",
-    buffer: await readFile(new URL("../icons/icon-192.png", import.meta.url))
+    buffer: await readFile(new URL("../assets/fuchsjagd/logo.png", import.meta.url))
   });
   await expect(page.locator("#race-logo-preview-container")).toBeVisible();
   await page.getByRole("button", { name: "Schnitzeljagd generieren" }).click();
@@ -268,7 +293,7 @@ test("QR logo setting persists, decodes, embeds in PDF, and restores exactly", a
   await page.locator("#race-logo").setInputFiles({
     name: "logo.png",
     mimeType: "image/png",
-    buffer: await readFile(new URL("../icons/icon-192.png", import.meta.url))
+    buffer: await readFile(new URL("../assets/fuchsjagd/logo.png", import.meta.url))
   });
   await page.locator("#qr-race-logo").setInputFiles({
     name: "qr-logo.png",
@@ -318,6 +343,9 @@ test("QR logo setting persists, decodes, embeds in PDF, and restores exactly", a
       { logoDataUrl: image.src, includeLogo: true },
       { width: image.naturalWidth, height: image.naturalHeight }
     );
+    if (plan.logoPlacement.width !== canvas.width * 0.25) {
+      throw new Error("QR center logo is not rendered at the expected enlarged size.");
+    }
     const x = Math.floor(plan.logoPlacement.x + 1);
     const y = Math.floor(canvas.height / 2);
     return [...canvas.getContext("2d").getImageData(x, y, 1, 1).data];
@@ -338,6 +366,13 @@ test("QR logo setting persists, decodes, embeds in PDF, and restores exactly", a
   expect(pdf).toContain("/Subtype /Image");
   expect(pdf).toContain("/DCTDecode");
   expect(pdf).toContain("/Logo Do");
+  expect(pdf).not.toContain(generated.config.raceId);
+  expect(pdf).not.toContain("https://");
+  const titleLine = pdf.match(/\/F1 18 Tf\n([\d.]+) 790 Td\n(\([^\n]*\)) Tj/);
+  expect(titleLine).not.toBeNull();
+  expect(Number(titleLine[1])).toBeGreaterThan(150);
+  expect(Number(titleLine[1])).toBeLessThan(250);
+  expect(titleLine[2]).not.toContain("?");
 
   await page.reload();
   await expect(qrLogoSetting).toBeChecked();
@@ -397,7 +432,7 @@ test("administration maximum duration persists through generation and participan
   await expect(page.locator("#time-limit-countdown"))
     .toContainText(/Noch 00:(14|15):[0-5]\d/);
 
-  await page.getByRole("button", { name: "Schnitzeljagd zurücksetzen" }).click();
+  await page.getByRole("button", { name: "Neustart" }).click();
   await page.getByRole("button", { name: "Ja", exact: true }).click();
   await expect(page.locator("#welcome-view")).toBeVisible();
 

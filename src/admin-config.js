@@ -45,7 +45,12 @@ export function createDraftFromPublished(published) {
   draft.qrLogoDataUrl = typeof draft.qrLogoDataUrl === "string"
     ? draft.qrLogoDataUrl
     : null;
-  draft.qrLogoEnabled = draft.qrLogoEnabled === true;
+  draft.participantLogoEnabled = typeof draft.participantLogoEnabled === "boolean"
+    ? draft.participantLogoEnabled
+    : Boolean(draft.logoDataUrl);
+  draft.qrLogoEnabled = typeof draft.qrLogoEnabled === "boolean"
+    ? draft.qrLogoEnabled
+    : Boolean(draft.qrLogoDataUrl || draft.logoDataUrl);
   let start = draft.stations.find((station) => station.kind === "start");
   let finish = draft.stations.find((station) => station.kind === "finish");
 
@@ -172,6 +177,15 @@ export function validateAdministrationDraft(draft) {
     errors.push("Die QR-Code-Logo-Einstellung ist ungültig.");
   }
   if (
+    draft.participantLogoEnabled !== undefined &&
+    typeof draft.participantLogoEnabled !== "boolean"
+  ) {
+    errors.push("Die Startseiten-Logo-Einstellung ist ungültig.");
+  }
+  if (draft.participantLogoEnabled === true && !draft.logoDataUrl) {
+    errors.push("Für das Startseiten-Logo muss ein gültiges Logo vorhanden sein.");
+  }
+  if (
     draft.qrLogoEnabled === true &&
     !draft.logoDataUrl &&
     !draft.qrLogoDataUrl
@@ -182,7 +196,7 @@ export function validateAdministrationDraft(draft) {
     draft.illustrationUrl !== undefined &&
     draft.illustrationUrl !== "./assets/fuchsjagd/illustration.png"
   ) {
-    errors.push("Die Illustrationsgrafik muss eine lokal verfügbare Fuchsjagd-Datei sein.");
+    errors.push("Die alte Illustrations-Einstellung ist ungültig.");
   }
 
   const intermediateStations = draft.stations
@@ -315,8 +329,16 @@ export function draftsDiffer(published, draft) {
     if (normalized.qrLogoDataUrl === null) {
       delete normalized.qrLogoDataUrl;
     }
-    if (normalized.qrLogoEnabled === false) {
+    if (
+      normalized.qrLogoEnabled ===
+      Boolean(normalized.qrLogoDataUrl || normalized.logoDataUrl)
+    ) {
       delete normalized.qrLogoEnabled;
+    }
+    if (
+      normalized.participantLogoEnabled === Boolean(normalized.logoDataUrl)
+    ) {
+      delete normalized.participantLogoEnabled;
     }
     return normalized;
   };
@@ -352,7 +374,8 @@ export function createDraftFingerprint(draft) {
     Object.prototype.hasOwnProperty.call(draft, "logoDataUrl") ||
     Object.prototype.hasOwnProperty.call(draft, "qrLogoDataUrl") ||
     Object.prototype.hasOwnProperty.call(draft, "illustrationUrl") ||
-    Object.prototype.hasOwnProperty.call(draft, "qrLogoEnabled")
+    Object.prototype.hasOwnProperty.call(draft, "qrLogoEnabled") ||
+    Object.prototype.hasOwnProperty.call(draft, "participantLogoEnabled")
   ) {
     fingerprint.welcomeText = typeof draft.welcomeText === "string"
       ? draft.welcomeText.trim()
@@ -370,6 +393,9 @@ export function createDraftFingerprint(draft) {
     }
     if (Object.prototype.hasOwnProperty.call(draft, "qrLogoEnabled")) {
       fingerprint.qrLogoEnabled = draft.qrLogoEnabled === true;
+    }
+    if (Object.prototype.hasOwnProperty.call(draft, "participantLogoEnabled")) {
+      fingerprint.participantLogoEnabled = draft.participantLogoEnabled !== false;
     }
   }
   return JSON.stringify(fingerprint);

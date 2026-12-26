@@ -48,7 +48,7 @@ export function createQrRenderPlan(
   let logoPlacement = null;
 
   if (includeLogo) {
-    const maxBoxSize = size * 0.15;
+    const maxBoxSize = size * 0.25;
     const padding = maxBoxSize * 0.08;
     const maxImageSize = maxBoxSize - padding * 2;
     const imageScale = Math.min(

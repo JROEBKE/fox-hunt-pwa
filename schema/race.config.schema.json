@@ -40,12 +40,16 @@
       "maxLength": 699075,
       "pattern": "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$"
     },
+    "participantLogoEnabled": {
+      "type": "boolean"
+    },
     "qrLogoDataUrl": {
       "type": "string",
       "maxLength": 699075,
       "pattern": "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$"
     },
     "illustrationUrl": {
+      "description": "Legacy configuration field accepted for compatibility and ignored by the participant view.",
       "const": "./assets/fuchsjagd/illustration.png"
     },
     "stations": {

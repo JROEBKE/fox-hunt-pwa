@@ -48,6 +48,7 @@ const raceNameInput = document.querySelector("#race-name");
 const welcomeTextInput = document.querySelector("#welcome-text");
 const welcomeTextCount = document.querySelector("#welcome-text-count");
 const raceLogoInput = document.querySelector("#race-logo");
+const participantLogoEnabledInput = document.querySelector("#participant-logo-enabled");
 const raceLogoPreviewContainer = document.querySelector("#race-logo-preview-container");
 const raceLogoPreview = document.querySelector("#race-logo-preview");
 const qrRaceLogoInput = document.querySelector("#qr-race-logo");
@@ -86,6 +87,13 @@ const updateApplication = document.querySelector("#update-application");
 
 function getStart(draftValue) {
   return draftValue.stations.find((station) => station.kind === "start");
+}
+
+function updateParticipantLogoControl() {
+  const hasLogo = Boolean(draft?.logoDataUrl);
+  participantLogoEnabledInput.disabled = !hasLogo;
+  participantLogoEnabledInput.checked =
+    hasLogo && draft.participantLogoEnabled !== false;
 }
 
 function getFinish(draftValue) {
@@ -228,7 +236,16 @@ qrLogoEnabledInput.addEventListener("change", async () => {
   }
   dirty = true;
   setSaveStatus(adminStrings.unsavedChanges);
-  await updateQrLogoPresentation();
+  await updateLogoPresentation();
+});
+
+participantLogoEnabledInput.addEventListener("change", async () => {
+  if (draft) {
+    draft.participantLogoEnabled = participantLogoEnabledInput.checked;
+  }
+  dirty = true;
+  setSaveStatus(adminStrings.unsavedChanges);
+  await updateLogoPresentation();
 });
 
 raceLogoInput.addEventListener("change", async () => {
@@ -239,6 +256,10 @@ raceLogoInput.addEventListener("change", async () => {
 
   try {
     draft.logoDataUrl = await readRaceLogoFile(file);
+    if (participantLogoEnabledInput.disabled) {
+      draft.participantLogoEnabled = true;
+    }
+    updateParticipantLogoControl();
     updateQrLogoControl();
     raceLogoPreview.src = draft.logoDataUrl;
     raceLogoPreviewContainer.hidden = false;
@@ -262,12 +283,14 @@ document.querySelector("#remove-race-logo").addEventListener("click", () => {
     return;
   }
   draft.logoDataUrl = null;
+  draft.participantLogoEnabled = false;
   if (!draft.qrLogoDataUrl) {
     draft.qrLogoEnabled = false;
   }
   raceLogoInput.value = "";
   raceLogoPreview.removeAttribute("src");
   raceLogoPreviewContainer.hidden = true;
+  updateParticipantLogoControl();
   updateQrLogoControl();
   markUnsaved();
   showErrors([]);
@@ -285,7 +308,7 @@ qrRaceLogoInput.addEventListener("change", async () => {
     dirty = true;
     setSaveStatus(adminStrings.unsavedChanges);
     showErrors([]);
-    await updateQrLogoPresentation();
+    await updateLogoPresentation();
   } catch (error) {
     qrRaceLogoInput.value = "";
     const message = error.message === "unsupported-type"
@@ -312,13 +335,13 @@ document.querySelector("#remove-qr-race-logo").addEventListener("click", async (
   dirty = true;
   setSaveStatus(adminStrings.unsavedChanges);
   showErrors([]);
-  await updateQrLogoPresentation();
+  await updateLogoPresentation();
 });
 
 function updateQrLogoControl() {
   const hasLogo = Boolean(draft?.qrLogoDataUrl || draft?.logoDataUrl);
   qrLogoEnabledInput.disabled = !hasLogo;
-  qrLogoEnabledInput.checked = hasLogo && draft.qrLogoEnabled === true;
+  qrLogoEnabledInput.checked = hasLogo && draft.qrLogoEnabled !== false;
   qrRaceLogoInput.value = "";
   qrRaceLogoPreview.alt = adminStrings.qrLogoPreviewAlt;
   if (draft?.qrLogoDataUrl) {
@@ -330,9 +353,13 @@ function updateQrLogoControl() {
   }
 }
 
-function isDraftDifferentOnlyByQrLogo(snapshot, currentDraft) {
+function isDraftDifferentOnlyByLogoPresentation(snapshot, currentDraft) {
   const comparableDraft = deepClone(currentDraft);
-  for (const property of ["qrLogoDataUrl", "qrLogoEnabled"]) {
+  for (const property of [
+    "qrLogoDataUrl",
+    "qrLogoEnabled",
+    "participantLogoEnabled"
+  ]) {
     if (Object.hasOwn(snapshot.sourceDraft, property)) {
       comparableDraft[property] = snapshot.sourceDraft[property];
     } else {
@@ -342,26 +369,30 @@ function isDraftDifferentOnlyByQrLogo(snapshot, currentDraft) {
   return createDraftFingerprint(comparableDraft) === snapshot.sourceFingerprint;
 }
 
-async function updateQrLogoPresentation() {
+async function updateLogoPresentation() {
   if (
     generatedSnapshot &&
-    isDraftDifferentOnlyByQrLogo(generatedSnapshot, draft)
+    isDraftDifferentOnlyByLogoPresentation(generatedSnapshot, draft)
   ) {
-    await updateGeneratedQrLogo(generatedSnapshot);
+    await updateGeneratedLogoPresentation(generatedSnapshot);
   } else {
     markUnsaved();
   }
 }
 
-async function updateGeneratedQrLogo(snapshot) {
+async function updateGeneratedLogoPresentation(snapshot) {
   const sourceDraft = deepClone(snapshot.sourceDraft);
-  sourceDraft.qrLogoEnabled = draft.qrLogoEnabled === true;
+  sourceDraft.qrLogoEnabled = draft.qrLogoEnabled !== false &&
+    Boolean(draft.qrLogoDataUrl || draft.logoDataUrl);
+  sourceDraft.participantLogoEnabled = draft.participantLogoEnabled !== false &&
+    Boolean(draft.logoDataUrl);
   if (Object.hasOwn(draft, "qrLogoDataUrl")) {
     sourceDraft.qrLogoDataUrl = draft.qrLogoDataUrl;
   } else {
     delete sourceDraft.qrLogoDataUrl;
   }
   const config = deepClone(snapshot.config);
+  config.participantLogoEnabled = sourceDraft.participantLogoEnabled;
   if (typeof sourceDraft.qrLogoDataUrl === "string" && sourceDraft.qrLogoDataUrl) {
     config.qrLogoDataUrl = sourceDraft.qrLogoDataUrl;
   } else {
@@ -394,13 +425,18 @@ async function updateGeneratedQrLogo(snapshot) {
     setSavedGenerationState(adminStrings.generationSaved, true);
     updateStatus();
   } catch (error) {
-    for (const property of ["qrLogoDataUrl", "qrLogoEnabled"]) {
+    for (const property of [
+      "qrLogoDataUrl",
+      "qrLogoEnabled",
+      "participantLogoEnabled"
+    ]) {
       if (Object.hasOwn(snapshot.sourceDraft, property)) {
         draft[property] = snapshot.sourceDraft[property];
       } else {
         delete draft[property];
       }
     }
+    updateParticipantLogoControl();
     updateQrLogoControl();
     const message = getGenerationStoreErrorMessage(error);
     generationStatus.textContent = message;
@@ -489,6 +525,7 @@ function renderDraft() {
 
   raceNameInput.value = draft.name || "";
   welcomeTextInput.value = draft.welcomeText || "";
+  updateParticipantLogoControl();
   updateQrLogoControl();
   raceLogoInput.value = "";
   raceLogoPreview.alt = adminStrings.logoPreviewAlt;
@@ -518,6 +555,7 @@ function renderDraft() {
 function readDraftFromForm() {
   setRaceName(draft, raceNameInput.value);
   draft.welcomeText = welcomeTextInput.value;
+  draft.participantLogoEnabled = participantLogoEnabledInput.checked;
   draft.qrLogoEnabled = qrLogoEnabledInput.checked;
   getStart(draft).name = startNameInput.value;
   getStart(draft).description = startDescriptionInput.value;

@@ -65,6 +65,7 @@ export async function validateGeneratedSnapshot(
         "maxDurationMinutes",
         "welcomeText",
         "logoDataUrl",
+        "participantLogoEnabled",
         "qrLogoDataUrl",
         "illustrationUrl",
         "qrLogoEnabled",
@@ -99,10 +100,19 @@ export async function validateGeneratedSnapshot(
         (snapshot.sourceDraft.welcomeText?.trim() || "") &&
       (snapshot.config.logoDataUrl || null) ===
         (snapshot.sourceDraft.logoDataUrl || null) &&
+      (
+        (!Object.hasOwn(snapshot.config, "participantLogoEnabled") &&
+          !Object.hasOwn(snapshot.sourceDraft, "participantLogoEnabled")) ||
+        snapshot.config.participantLogoEnabled ===
+          (snapshot.sourceDraft.participantLogoEnabled !== false)
+      ) &&
       (snapshot.config.qrLogoDataUrl || null) ===
         (snapshot.sourceDraft.qrLogoDataUrl || null) &&
-      (snapshot.config.illustrationUrl || null) ===
-        (snapshot.sourceDraft.illustrationUrl || null) &&
+      (
+        !Object.hasOwn(snapshot.config, "illustrationUrl") ||
+        snapshot.config.illustrationUrl ===
+          snapshot.sourceDraft.illustrationUrl
+      ) &&
       expectedConfigOrder.length === stations.length &&
       sourceIntermediateCount + 2 === stations.length &&
       expectedConfigOrder.every((sourceStation, index) =>

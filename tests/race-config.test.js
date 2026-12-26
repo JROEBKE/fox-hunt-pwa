@@ -77,24 +77,36 @@ test("config rejects unknown station properties", async () => {
 test("optional race branding is validated and legacy configs remain valid", async () => {
   const config = await loadExampleConfig();
   const legacy = structuredClone(config);
+  delete legacy.participantLogoEnabled;
   assert.equal(validateRaceConfig(legacy).valid, true);
 
   config.welcomeText = "Willkommen zur Rallye!";
   config.logoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+  config.participantLogoEnabled = true;
   assert.equal(validateRaceConfig(config).valid, true);
 
   config.welcomeText = "x".repeat(251);
   assert.equal(validateRaceConfig(config).valid, false);
 });
 
-test("distinct QR logo and bundled illustration are optional validated assets", async () => {
+test("participant logo cannot be enabled without a configured logo", async () => {
   const config = await loadExampleConfig();
   delete config.logoDataUrl;
+  config.participantLogoEnabled = true;
+
+  assert.equal(validateRaceConfig(config).valid, false);
+});
+
+test("distinct QR logo and legacy illustration settings are validated", async () => {
+  const config = await loadExampleConfig();
+  delete config.logoDataUrl;
+  delete config.participantLogoEnabled;
   delete config.qrLogoDataUrl;
   delete config.illustrationUrl;
   assert.equal(validateRaceConfig(config).valid, true);
 
   config.qrLogoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+  config.participantLogoEnabled = false;
   config.illustrationUrl = "./assets/fuchsjagd/illustration.png";
   assert.equal(validateRaceConfig(config).valid, true);
 

@@ -18,6 +18,7 @@ export function validateRaceConfig(config) {
     "maxDurationMinutes",
     "welcomeText",
     "logoDataUrl",
+    "participantLogoEnabled",
     "qrLogoDataUrl",
     "illustrationUrl",
     "stations"
@@ -63,6 +64,18 @@ export function validateRaceConfig(config) {
         : "Das Logo muss eine gültige PNG-, JPEG- oder WebP-Datei sein.");
     }
   }
+  if (
+    Object.prototype.hasOwnProperty.call(config, "participantLogoEnabled") &&
+    typeof config.participantLogoEnabled !== "boolean"
+  ) {
+    errors.push("Die Startseiten-Logo-Einstellung muss ein Boolean sein.");
+  }
+  if (
+    config.participantLogoEnabled === true &&
+    typeof config.logoDataUrl !== "string"
+  ) {
+    errors.push("Für das Startseiten-Logo muss ein Logo vorhanden sein.");
+  }
   if (Object.prototype.hasOwnProperty.call(config, "qrLogoDataUrl")) {
     const logoValidation = validateRaceLogoDataUrl(config.qrLogoDataUrl);
     if (!logoValidation.valid) {
@@ -75,7 +88,7 @@ export function validateRaceConfig(config) {
     Object.prototype.hasOwnProperty.call(config, "illustrationUrl") &&
     config.illustrationUrl !== "./assets/fuchsjagd/illustration.png"
   ) {
-    errors.push("Die Illustrationsgrafik muss eine lokal verfügbare Fuchsjagd-Datei sein.");
+    errors.push("Die alte Illustrations-Einstellung ist ungültig.");
   }
   if (typeof config.isSample !== "boolean") {
     errors.push("Der Wert isSample muss ein Boolean sein.");

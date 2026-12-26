@@ -27,10 +27,24 @@ export async function generateRaceSnapshot({
     throw new TypeError("Der Entwurf ist ungültig.");
   }
 
+  const sourceDraft = deepClone(draft);
+  if (
+    !Object.hasOwn(sourceDraft, "participantLogoEnabled") &&
+    sourceDraft.logoDataUrl
+  ) {
+    sourceDraft.participantLogoEnabled = true;
+  }
+  if (
+    !Object.hasOwn(sourceDraft, "qrLogoEnabled") &&
+    (sourceDraft.qrLogoDataUrl || sourceDraft.logoDataUrl)
+  ) {
+    sourceDraft.qrLogoEnabled = true;
+  }
+
   const raceId = `r_${generateRandomToken(16, cryptoApi)}`;
-  const startDraft = draft.stations.find((station) => station.kind === "start");
-  const finishDraft = draft.stations.find((station) => station.kind === "finish");
-  const intermediateDraft = draft.stations.filter((station) =>
+  const startDraft = sourceDraft.stations.find((station) => station.kind === "start");
+  const finishDraft = sourceDraft.stations.find((station) => station.kind === "finish");
+  const intermediateDraft = sourceDraft.stations.filter((station) =>
     station.kind === "station"
   );
 
@@ -89,31 +103,30 @@ export async function generateRaceSnapshot({
   const config = {
     schemaVersion: "1.0",
     raceId,
-    name: draft.name.trim(),
+    name: sourceDraft.name.trim(),
     isSample: false,
-    maxDurationMinutes: draft.maxDurationMinutes,
+    maxDurationMinutes: sourceDraft.maxDurationMinutes,
     stations
   };
-  if (typeof draft.welcomeText === "string" && draft.welcomeText.trim()) {
-    config.welcomeText = draft.welcomeText.trim();
+  if (typeof sourceDraft.welcomeText === "string" && sourceDraft.welcomeText.trim()) {
+    config.welcomeText = sourceDraft.welcomeText.trim();
   }
-  if (typeof draft.logoDataUrl === "string" && draft.logoDataUrl) {
-    config.logoDataUrl = draft.logoDataUrl;
+  if (typeof sourceDraft.logoDataUrl === "string" && sourceDraft.logoDataUrl) {
+    config.logoDataUrl = sourceDraft.logoDataUrl;
   }
-  if (typeof draft.qrLogoDataUrl === "string" && draft.qrLogoDataUrl) {
-    config.qrLogoDataUrl = draft.qrLogoDataUrl;
+  if (Object.hasOwn(sourceDraft, "participantLogoEnabled")) {
+    config.participantLogoEnabled = sourceDraft.participantLogoEnabled;
   }
-  if (typeof draft.illustrationUrl === "string") {
-    config.illustrationUrl = draft.illustrationUrl;
+  if (typeof sourceDraft.qrLogoDataUrl === "string" && sourceDraft.qrLogoDataUrl) {
+    config.qrLogoDataUrl = sourceDraft.qrLogoDataUrl;
   }
-
   const snapshot = {
     snapshotVersion: GENERATED_SNAPSHOT_VERSION,
     config,
     qrArtifacts,
     secrets,
-    sourceDraft: deepClone(draft),
-    sourceFingerprint: createDraftFingerprint(draft),
+    sourceDraft,
+    sourceFingerprint: createDraftFingerprint(sourceDraft),
     generatedAt: new Date().toISOString()
   };
 

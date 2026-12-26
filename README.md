@@ -32,7 +32,7 @@ Phase 2B vendors the MIT-licensed QR Code Generator source in `vendor/qrcode.mjs
 
 PWA installation uses the bundled Fuchsjagd 192x192 and 512x512 standard icons and a 512x512 maskable icon. Their paths are relative to the application root, so they also work under a GitHub Pages project subpath.
 
-The supplied Fuchsjagd graphics are in `assets/fuchsjagd/`. The example race embeds the official club logo as a 377 KB WebP derived at quality 1.0 from `race-logo.png` to fit the existing 512 KiB per-image limit, and embeds `qr-logo.png` as its distinct QR-center image. The decorative `illustration.png` is referenced only by the example configuration; other races do not show it unless configured. The original source PNGs remain in the asset directory. The supplied archive does not specify distribution licenses for these graphics; confirm publication rights before deploying them.
+The supplied Fuchsjagd graphics are in `assets/fuchsjagd/`. The example race embeds `logo.png` for the participant welcome page and uses the same image by default in QR codes; the QR-logo option is enabled by default when a logo is available. The optional QR-specific upload can still replace it independently. The welcome page does not display decorative illustrations. The supplied graphics archive does not specify distribution licenses; confirm publication rights before deploying them.
 
 ## Local setup
 
@@ -72,7 +72,7 @@ https://<deployment>/index.html?v=1&race=<raceId>&station=<stationId>#secret=<se
 
 Fragments are not sent to the hosting server. Static QR URLs must use the deployment origin and project path; no QR content is transmitted to an external service.
 
-The optional participant welcome text is limited to 250 characters. Participant and QR logos must be PNG, JPEG, or WebP images no larger than 512 KiB; SVG and malformed image data are rejected. An optional QR-specific logo is independent of the participant logo, starts disabled, and falls back to the participant logo when no QR-specific image is configured. Configured logos are embedded as data URLs in the generated public `race.config.json` so they work offline without an image host. Treat both logos as public race content. The Fuchsjagd illustration is an optional bundled local image and is not shown for configurations that do not name it.
+The optional participant welcome text is limited to 250 characters. Participant and QR logos must be PNG, JPEG, or WebP images no larger than 512 KiB; SVG and malformed image data are rejected. The start-page logo has an independent visibility checkbox, on by default when an image is configured. QR logo display is also on by default when an image is available; an optional QR-specific image overrides the participant logo, otherwise the participant logo is used. Configured logos are embedded as data URLs in the generated public `race.config.json` so they work offline without an image host. Treat both logos as public race content. Legacy illustration configuration may still validate for compatibility but is ignored and omitted from new generations.
 
 The service worker precaches the PWA icons and the supplied Fuchsjagd graphics with the versioned app shell. It continues to fetch `race.config.json` with `no-store`; a stale published configuration is not used to start a new race. Graphics embedded in an active race configuration remain available in the local participant snapshot.
 
@@ -105,7 +105,7 @@ When the configured maximum duration is exceeded, a warning is shown and the tim
 
 Completed races show a final summary and can be exported as a locally generated PNG or shared with the browser's native share sheet where file sharing is supported. If sharing is unavailable, the participant is told to use the separate PNG download action; cancelling the native share sheet does not display an error. Exported data is not uploaded.
 
-“Schnitzeljagd zurücksetzen” is available while running and after completion. It requires confirmation and deletes only participant session data from IndexedDB; it does not delete administration drafts or replace `race.config.json`.
+“Neustart” is available while running and after completion. It requires confirmation and deletes only participant session data from IndexedDB; it does not delete administration drafts or replace `race.config.json`.
 
 The local scanner requires a supported camera API and QR decoder. Actual camera permission prompts, device-specific decoding, and external camera launch behavior must be verified on current Android and iOS devices; automated tests do not substitute for physical-device testing.
 

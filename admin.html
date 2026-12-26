@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#174a5b">
     <meta name="robots" content="noindex,nofollow">
-    <title>Administration – Schnitzeljagd</title>
+    <title>Administration</title>
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
     <header class="site-header">
-      <p class="site-title">Schnitzeljagd</p>
+      <p class="site-title">Fuchsjagd</p>
       <nav aria-label="Hauptnavigation">
         <a href="./index.html">Teilnehmende Ansicht</a>
         <a href="./privacy.html">Datenschutz</a>
@@ -60,7 +60,7 @@
 
           <div class="form-grid">
             <div class="field">
-              <label for="race-name">Name der Schnitzeljagd</label>
+              <label for="race-name">Name der Fuchsjagd</label>
               <input id="race-name" name="raceName" type="text" required>
             </div>
             <div class="field">
@@ -87,6 +87,12 @@
                 <img id="race-logo-preview" alt="">
                 <button id="remove-race-logo" class="danger-button" type="button">Logo entfernen</button>
               </div>
+            </div>
+            <div class="field">
+              <label>
+                <input id="participant-logo-enabled" name="participantLogoEnabled" type="checkbox" checked disabled>
+                Logo auf der Startseite anzeigen
+              </label>
             </div>
             <div class="field">
               <label for="qr-race-logo">Eigenes Logo für QR-Codes (PNG, JPEG oder WebP; höchstens 512 KiB)</label>
@@ -146,10 +152,10 @@
         </div>
         <section class="configuration-section generation-section" aria-labelledby="generation-heading">
           <h2 id="generation-heading">Generierung</h2>
-          <p id="generation-status" role="status" aria-live="polite">Noch keine Schnitzeljagd generiert.</p>
-          <p id="saved-generation-status" class="save-status" role="status" aria-live="polite">Gespeicherte Schnitzeljagd wird geprüft…</p>
-          <button id="restore-generated-race" class="secondary-button" type="button" hidden>Gespeicherte Schnitzeljagd laden</button>
-          <button id="generate-race" class="primary-button" type="button">Schnitzeljagd generieren</button>
+          <p id="generation-status" role="status" aria-live="polite">Noch keine Fuchsjagd generiert.</p>
+          <p id="saved-generation-status" class="save-status" role="status" aria-live="polite">Gespeicherte Fuchsjagd wird geprüft…</p>
+          <button id="restore-generated-race" class="secondary-button" type="button" hidden>Gespeicherte Fuchsjagd laden</button>
+          <button id="generate-race" class="primary-button" type="button">Fuchsjagd generieren</button>
           <div id="generation-actions" class="admin-actions" hidden>
             <button id="download-config" class="secondary-button" type="button">Konfiguration herunterladen</button>
             <button id="download-pdf" class="secondary-button" type="button">QR-Codes als PDF herunterladen</button>
@@ -158,9 +164,9 @@
         </section>
       </form>
       <dialog id="replace-generation-dialog" aria-labelledby="replace-generation-heading">
-        <h2 id="replace-generation-heading">Gespeicherte Schnitzeljagd ersetzen?</h2>
-        <p>Eine bereits generierte Schnitzeljagd ist gespeichert.</p>
-        <p>Wenn du eine neue Schnitzeljagd generierst, werden die bisherigen QR-Codes und Stationskennungen ersetzt.</p>
+        <h2 id="replace-generation-heading">Gespeicherte Fuchsjagd ersetzen?</h2>
+        <p>Eine bereits generierte Fuchsjagd ist gespeichert.</p>
+        <p>Wenn du eine neue Fuchsjagd generierst, werden die bisherigen QR-Codes und Stationskennungen ersetzt.</p>
         <p>Möchtest du fortfahren?</p>
         <div class="admin-actions">
           <button id="cancel-generation-replacement" class="secondary-button" type="button">Abbrechen</button>

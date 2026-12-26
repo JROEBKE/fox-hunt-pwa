@@ -89,7 +89,7 @@ The running view shows the race name, race identifier, elapsed-time card, comple
 - Completed state: **„Erledigt“**
 - Scan helper: **„Scanne eine beliebige Zwischenstation. Das Ziel ist nach allen Stationen dran.“**
 - Time limit: **„Noch 18:20 Minuten“**; exceeded state: **„Zeitlimit überschritten“**
-- Reset control: retain **„Schnitzeljagd zurücksetzen“**, with the existing explicit confirmation and loss warning.
+- Reset control: use **„Neustart“**, with the existing explicit confirmation and loss warning.
 
 ### Recommended information hierarchy
 
@@ -185,7 +185,7 @@ The completion view shows the race name as its heading, final duration, station 
 - Primary action: retain **„Ergebnis als PNG herunterladen“**
 - Secondary action: retain **„Ergebnis teilen“**
 - History disclosure: retain **„Scanverlauf anzeigen“** / **„Scanverlauf ausblenden“**
-- Destructive action: retain **„Schnitzeljagd zurücksetzen“** and its confirmation.
+- Destructive action: use **„Neustart“** and its confirmation.
 
 ### Recommended information hierarchy
 

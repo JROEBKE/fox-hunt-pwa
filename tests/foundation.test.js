@@ -119,7 +119,7 @@ test("service worker cache is versioned and waits for an explicit update", async
     new URL("../sw.js", import.meta.url),
     "utf8"
   );
-  assert.match(serviceWorker, /schnitzeljagd-shell-v16/);
+  assert.match(serviceWorker, /schnitzeljagd-shell-v17/);
   assert.match(serviceWorker, /src\/participant-view\.js/);
   assert.match(serviceWorker, /src\/camera-scanner\.js/);
   assert.match(serviceWorker, /src\/status-notification\.js/);
@@ -215,7 +215,7 @@ test("manifest declares the provided standard and maskable icons", async () => {
   }
 });
 
-test("race schema describes optional QR logo and bundled illustration fields", async () => {
+test("race schema describes optional QR logo and legacy illustration fields", async () => {
   const schema = JSON.parse(await readFile(
     new URL("../schema/race.config.schema.json", import.meta.url),
     "utf8"
@@ -237,10 +237,7 @@ test("Fuchsjagd graphics exist and are included in the offline shell", async () 
     "icon-192.png",
     "icon-512.png",
     "icon-maskable-512.png",
-    "race-logo.png",
-    "race-logo.webp",
-    "qr-logo.png",
-    "illustration.png"
+    "logo.png"
   ];
 
   for (const asset of assets) {
