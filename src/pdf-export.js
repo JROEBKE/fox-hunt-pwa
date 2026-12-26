@@ -1,6 +1,7 @@
 import {
   createPdfLogoImage,
-  createQrRenderPlan
+  createQrRenderPlan,
+  getQrLogoDataUrl
 } from "./qr-renderer.js";
 
 function pdfText(value) {
@@ -38,7 +39,9 @@ export async function createQrPdf(snapshot) {
   }
 
   const includeLogo = snapshot.sourceDraft?.qrLogoEnabled === true;
-  const logoDataUrl = includeLogo ? snapshot.sourceDraft.logoDataUrl : null;
+  const logoDataUrl = includeLogo
+    ? getQrLogoDataUrl(snapshot.sourceDraft)
+    : null;
   const logoImage = includeLogo
     ? await createPdfLogoImage(logoDataUrl)
     : null;

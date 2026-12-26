@@ -28,6 +28,7 @@ import {
 } from "./admin-generation-store.js";
 import {
   createQrMatrix,
+  getQrLogoDataUrl,
   renderQrToCanvas
 } from "./qr-renderer.js";
 import { downloadQrPdf } from "./pdf-export.js";
@@ -49,6 +50,9 @@ const welcomeTextCount = document.querySelector("#welcome-text-count");
 const raceLogoInput = document.querySelector("#race-logo");
 const raceLogoPreviewContainer = document.querySelector("#race-logo-preview-container");
 const raceLogoPreview = document.querySelector("#race-logo-preview");
+const qrRaceLogoInput = document.querySelector("#qr-race-logo");
+const qrRaceLogoPreviewContainer = document.querySelector("#qr-race-logo-preview-container");
+const qrRaceLogoPreview = document.querySelector("#qr-race-logo-preview");
 const qrLogoEnabledInput = document.querySelector("#qr-logo-enabled");
 const startNameInput = document.querySelector("#start-name");
 const startDescriptionInput = document.querySelector("#start-description");
@@ -224,15 +228,7 @@ qrLogoEnabledInput.addEventListener("change", async () => {
   }
   dirty = true;
   setSaveStatus(adminStrings.unsavedChanges);
-
-  if (
-    generatedSnapshot &&
-    isDraftDifferentOnlyByQrLogo(generatedSnapshot, draft)
-  ) {
-    await updateGeneratedQrLogo(generatedSnapshot, qrLogoEnabledInput.checked);
-  } else {
-    markUnsaved();
-  }
+  await updateQrLogoPresentation();
 });
 
 raceLogoInput.addEventListener("change", async () => {
@@ -266,7 +262,9 @@ document.querySelector("#remove-race-logo").addEventListener("click", () => {
     return;
   }
   draft.logoDataUrl = null;
-  draft.qrLogoEnabled = false;
+  if (!draft.qrLogoDataUrl) {
+    draft.qrLogoEnabled = false;
+  }
   raceLogoInput.value = "";
   raceLogoPreview.removeAttribute("src");
   raceLogoPreviewContainer.hidden = true;
@@ -275,35 +273,109 @@ document.querySelector("#remove-race-logo").addEventListener("click", () => {
   showErrors([]);
 });
 
+qrRaceLogoInput.addEventListener("change", async () => {
+  const [file] = qrRaceLogoInput.files || [];
+  if (!file || !draft) {
+    return;
+  }
+
+  try {
+    draft.qrLogoDataUrl = await readRaceLogoFile(file);
+    updateQrLogoControl();
+    dirty = true;
+    setSaveStatus(adminStrings.unsavedChanges);
+    showErrors([]);
+    await updateQrLogoPresentation();
+  } catch (error) {
+    qrRaceLogoInput.value = "";
+    const message = error.message === "unsupported-type"
+      ? adminStrings.logoFileType
+      : error.message === "too-large"
+        ? adminStrings.logoFileTooLarge
+        : error.message === "read-failed"
+          ? adminStrings.logoFileReadFailed
+          : adminStrings.logoFileInvalid;
+    showErrors([message]);
+  }
+});
+
+document.querySelector("#remove-qr-race-logo").addEventListener("click", async () => {
+  if (!draft) {
+    return;
+  }
+  draft.qrLogoDataUrl = null;
+  if (!draft.logoDataUrl) {
+    draft.qrLogoEnabled = false;
+  }
+  qrRaceLogoInput.value = "";
+  updateQrLogoControl();
+  dirty = true;
+  setSaveStatus(adminStrings.unsavedChanges);
+  showErrors([]);
+  await updateQrLogoPresentation();
+});
+
 function updateQrLogoControl() {
-  const hasLogo = Boolean(draft?.logoDataUrl);
+  const hasLogo = Boolean(draft?.qrLogoDataUrl || draft?.logoDataUrl);
   qrLogoEnabledInput.disabled = !hasLogo;
   qrLogoEnabledInput.checked = hasLogo && draft.qrLogoEnabled === true;
+  qrRaceLogoInput.value = "";
+  qrRaceLogoPreview.alt = adminStrings.qrLogoPreviewAlt;
+  if (draft?.qrLogoDataUrl) {
+    qrRaceLogoPreview.src = draft.qrLogoDataUrl;
+    qrRaceLogoPreviewContainer.hidden = false;
+  } else {
+    qrRaceLogoPreview.removeAttribute("src");
+    qrRaceLogoPreviewContainer.hidden = true;
+  }
 }
 
 function isDraftDifferentOnlyByQrLogo(snapshot, currentDraft) {
   const comparableDraft = deepClone(currentDraft);
-  if (Object.hasOwn(snapshot.sourceDraft, "qrLogoEnabled")) {
-    comparableDraft.qrLogoEnabled = snapshot.sourceDraft.qrLogoEnabled;
-  } else {
-    delete comparableDraft.qrLogoEnabled;
+  for (const property of ["qrLogoDataUrl", "qrLogoEnabled"]) {
+    if (Object.hasOwn(snapshot.sourceDraft, property)) {
+      comparableDraft[property] = snapshot.sourceDraft[property];
+    } else {
+      delete comparableDraft[property];
+    }
   }
   return createDraftFingerprint(comparableDraft) === snapshot.sourceFingerprint;
 }
 
-async function updateGeneratedQrLogo(snapshot, enabled) {
-  const sourceDraft = {
-    ...deepClone(snapshot.sourceDraft),
-    qrLogoEnabled: enabled
-  };
+async function updateQrLogoPresentation() {
+  if (
+    generatedSnapshot &&
+    isDraftDifferentOnlyByQrLogo(generatedSnapshot, draft)
+  ) {
+    await updateGeneratedQrLogo(generatedSnapshot);
+  } else {
+    markUnsaved();
+  }
+}
+
+async function updateGeneratedQrLogo(snapshot) {
+  const sourceDraft = deepClone(snapshot.sourceDraft);
+  sourceDraft.qrLogoEnabled = draft.qrLogoEnabled === true;
+  if (Object.hasOwn(draft, "qrLogoDataUrl")) {
+    sourceDraft.qrLogoDataUrl = draft.qrLogoDataUrl;
+  } else {
+    delete sourceDraft.qrLogoDataUrl;
+  }
+  const config = deepClone(snapshot.config);
+  if (typeof sourceDraft.qrLogoDataUrl === "string" && sourceDraft.qrLogoDataUrl) {
+    config.qrLogoDataUrl = sourceDraft.qrLogoDataUrl;
+  } else {
+    delete config.qrLogoDataUrl;
+  }
   const updatedSnapshot = {
     ...snapshot,
+    config,
     sourceDraft,
     sourceFingerprint: createDraftFingerprint(sourceDraft)
   };
 
   try {
-    const errorCorrectionLevel = enabled ? "H" : "M";
+    const errorCorrectionLevel = sourceDraft.qrLogoEnabled ? "H" : "M";
     for (const artifact of updatedSnapshot.qrArtifacts) {
       createQrMatrix(artifact.payload, errorCorrectionLevel);
     }
@@ -322,12 +394,14 @@ async function updateGeneratedQrLogo(snapshot, enabled) {
     setSavedGenerationState(adminStrings.generationSaved, true);
     updateStatus();
   } catch (error) {
-    if (Object.hasOwn(snapshot.sourceDraft, "qrLogoEnabled")) {
-      draft.qrLogoEnabled = snapshot.sourceDraft.qrLogoEnabled;
-    } else {
-      delete draft.qrLogoEnabled;
+    for (const property of ["qrLogoDataUrl", "qrLogoEnabled"]) {
+      if (Object.hasOwn(snapshot.sourceDraft, property)) {
+        draft[property] = snapshot.sourceDraft[property];
+      } else {
+        delete draft[property];
+      }
     }
-    qrLogoEnabledInput.checked = snapshot.sourceDraft.qrLogoEnabled === true;
+    updateQrLogoControl();
     const message = getGenerationStoreErrorMessage(error);
     generationStatus.textContent = message;
     generationStatus.className = "generation-status generation-status-outdated";
@@ -785,7 +859,7 @@ async function renderQrPreviews(snapshot, container = qrPreviews) {
       `QR-Code für ${stationLabel}: ${artifact.station.name}`
     );
     await renderQrToCanvas(artifact.payload, canvas, 256, {
-      logoDataUrl: snapshot.sourceDraft.logoDataUrl,
+      logoDataUrl: getQrLogoDataUrl(snapshot.sourceDraft),
       includeLogo: snapshot.sourceDraft.qrLogoEnabled === true
     });
 

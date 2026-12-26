@@ -65,6 +65,8 @@ export async function validateGeneratedSnapshot(
         "maxDurationMinutes",
         "welcomeText",
         "logoDataUrl",
+        "qrLogoDataUrl",
+        "illustrationUrl",
         "qrLogoEnabled",
         "stations"
       ].includes(key)
@@ -97,6 +99,10 @@ export async function validateGeneratedSnapshot(
         (snapshot.sourceDraft.welcomeText?.trim() || "") &&
       (snapshot.config.logoDataUrl || null) ===
         (snapshot.sourceDraft.logoDataUrl || null) &&
+      (snapshot.config.qrLogoDataUrl || null) ===
+        (snapshot.sourceDraft.qrLogoDataUrl || null) &&
+      (snapshot.config.illustrationUrl || null) ===
+        (snapshot.sourceDraft.illustrationUrl || null) &&
       expectedConfigOrder.length === stations.length &&
       sourceIntermediateCount + 2 === stations.length &&
       expectedConfigOrder.every((sourceStation, index) =>

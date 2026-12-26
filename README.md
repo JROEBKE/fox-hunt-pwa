@@ -30,7 +30,9 @@ The application uses static HTML, CSS, and vanilla JavaScript. Browser-native AP
 
 Phase 2B vendors the MIT-licensed QR Code Generator source in `vendor/qrcode.mjs`; the vendored file does not record an upstream package version. Phase 3B vendors `jsQR` 1.4.0 as a local Apache-2.0 fallback for browsers without the native `BarcodeDetector` API. Neither library is loaded from a CDN. `@playwright/test` is an Apache-2.0 development-only dependency for browser testing; no npm package is required by the production PWA. License and provenance details are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-PWA installation assets include standard and maskable PNG icons for 192-pixel and 512-pixel sizes.
+PWA installation uses the bundled Fuchsjagd 192x192 and 512x512 standard icons and a 512x512 maskable icon. Their paths are relative to the application root, so they also work under a GitHub Pages project subpath.
+
+The supplied Fuchsjagd graphics are in `assets/fuchsjagd/`. The example race embeds the official club logo as a 377 KB WebP derived at quality 1.0 from `race-logo.png` to fit the existing 512 KiB per-image limit, and embeds `qr-logo.png` as its distinct QR-center image. The decorative `illustration.png` is referenced only by the example configuration; other races do not show it unless configured. The original source PNGs remain in the asset directory. The supplied archive does not specify distribution licenses for these graphics; confirm publication rights before deploying them.
 
 ## Local setup
 
@@ -46,7 +48,7 @@ Open `http://127.0.0.1:8080/`.
 
 Open `http://127.0.0.1:8080/admin.html` for the desktop-oriented administration interface.
 
-Phase 2A allows administrators to load the published `race.config.json`, edit Start, intermediate and Ziel station names and descriptions, change the number of intermediate stations, set an optional maximum duration, add optional participant welcome text and a logo, and store local draft changes in browser storage.
+Phase 2A allows administrators to load the published `race.config.json`, edit Start, intermediate and Ziel station names and descriptions, change the number of intermediate stations, set an optional maximum duration, add optional participant welcome text, a participant logo, and an independent optional QR-center logo, and store local draft changes in browser storage.
 
 The interface clearly distinguishes the published configuration from a locally edited draft. “Änderungen verwerfen” asks for confirmation before restoring the published configuration and removing unsaved and locally saved changes.
 
@@ -70,7 +72,9 @@ https://<deployment>/index.html?v=1&race=<raceId>&station=<stationId>#secret=<se
 
 Fragments are not sent to the hosting server. Static QR URLs must use the deployment origin and project path; no QR content is transmitted to an external service.
 
-The optional participant welcome text is limited to 250 characters. Logos must be PNG, JPEG, or WebP images no larger than 512 KiB; SVG and malformed image data are rejected. The selected image is embedded as a data URL in the generated public `race.config.json` so it works offline without an image host. Treat the logo as public race content.
+The optional participant welcome text is limited to 250 characters. Participant and QR logos must be PNG, JPEG, or WebP images no larger than 512 KiB; SVG and malformed image data are rejected. An optional QR-specific logo is independent of the participant logo, starts disabled, and falls back to the participant logo when no QR-specific image is configured. Configured logos are embedded as data URLs in the generated public `race.config.json` so they work offline without an image host. Treat both logos as public race content. The Fuchsjagd illustration is an optional bundled local image and is not shown for configurations that do not name it.
+
+The service worker precaches the PWA icons and the supplied Fuchsjagd graphics with the versioned app shell. It continues to fetch `race.config.json` with `no-store`; a stale published configuration is not used to start a new race. Graphics embedded in an active race configuration remain available in the local participant snapshot.
 
 Generated race snapshots are stored in the dedicated `schnitzeljagd-admin` IndexedDB database, separate from the participant database and administration drafts in `localStorage`. The versioned snapshot contains the source draft context, public config, generated IDs and secrets, and exact QR payloads. On later visits, choose “Gespeicherte Schnitzeljagd laden” to restore that generation and its matching configuration context; the app validates the schema, source fingerprint, race/station identifiers, SHA-256 commitments, and QR payload relationships before offering it. Restoring does not regenerate identifiers or payloads. JSON and PDF downloads then use the restored snapshot.
 

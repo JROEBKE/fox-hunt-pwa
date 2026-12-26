@@ -19,6 +19,7 @@ import { validateRaceConfig } from "../src/race-config.js";
 import {
   createQrMatrix,
   createQrRenderPlan,
+  getQrLogoDataUrl,
   QrEncodingError
 } from "../src/qr-renderer.js";
 import { createQrPdf } from "../src/pdf-export.js";
@@ -92,6 +93,8 @@ test("generated race is valid, immutable, and has no raw public secrets", async 
     const draft = createDraft(1);
     draft.welcomeText = "Willkommen zur Rallye!";
     draft.logoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+    draft.qrLogoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+    draft.illustrationUrl = "./assets/fuchsjagd/illustration.png";
     const snapshot = await generateRaceSnapshot({
       draft,
       applicationUrl: "https://example.org/scavanger-hunt-pwa/"
@@ -99,6 +102,8 @@ test("generated race is valid, immutable, and has no raw public secrets", async 
 
     assert.equal(snapshot.config.welcomeText, draft.welcomeText);
     assert.equal(snapshot.config.logoDataUrl, draft.logoDataUrl);
+    assert.equal(snapshot.config.qrLogoDataUrl, draft.qrLogoDataUrl);
+    assert.equal(snapshot.config.illustrationUrl, draft.illustrationUrl);
     assert.equal(snapshot.sourceDraft.logoDataUrl, draft.logoDataUrl);
     assert.deepEqual(validateRaceConfig(snapshot.config), { valid: true, errors: [] });
   });
@@ -113,6 +118,17 @@ test("generated race is valid, immutable, and has no raw public secrets", async 
   const json = createRaceConfigJson(snapshot.config);
   assert.equal(json.includes('"secret":'), false);
   assert.equal(json.includes('"stationSecret":'), false);
+});
+
+test("QR rendering prefers a configured QR logo and falls back for older races", () => {
+  const participantLogo = "data:image/png;base64,participant";
+  const qrLogo = "data:image/png;base64,qr";
+
+  assert.equal(getQrLogoDataUrl({ logoDataUrl: participantLogo }), participantLogo);
+  assert.equal(
+    getQrLogoDataUrl({ logoDataUrl: participantLogo, qrLogoDataUrl: qrLogo }),
+    qrLogo
+  );
 });
 
 test("new generations produce completely new race IDs and secrets", async () => {

@@ -8,6 +8,10 @@ export class QrEncodingError extends Error {
   }
 }
 
+export function getQrLogoDataUrl(configuration) {
+  return configuration?.qrLogoDataUrl || configuration?.logoDataUrl || null;
+}
+
 export function createQrMatrix(payload, errorCorrectionLevel = "M") {
   try {
     const qr = qrcode(0, errorCorrectionLevel);

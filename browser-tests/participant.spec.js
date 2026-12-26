@@ -138,6 +138,66 @@ test("participant displays configured German welcome text and embedded logo", as
   )).toBe(true);
 });
 
+test("Fuchsjagd graphics render without distortion and are available offline", async ({ offlinePage: page }) => {
+  const config = JSON.parse(await readFile(
+    new URL("../race.config.json", import.meta.url),
+    "utf8"
+  ));
+  await useTestRaceConfig(page, () => config);
+  await page.goto("/index.html");
+
+  const raceLogo = page.locator("#race-logo");
+  await expect.poll(() => raceLogo.evaluate((image) =>
+    image.complete && image.naturalWidth > 0
+  )).toBe(true);
+  const illustration = page.locator("#race-illustration");
+  await expect(page.locator("#race-illustration-container")).toBeVisible();
+  await expect.poll(() => illustration.evaluate((image) =>
+    image.complete && image.naturalWidth > 0
+  )).toBe(true);
+  const dimensions = await illustration.evaluate((image) => ({
+    width: image.naturalWidth,
+    height: image.naturalHeight,
+    alt: image.alt
+  }));
+  expect(dimensions.width).toBe(dimensions.height);
+  expect(dimensions.alt).toBe("");
+  const logoDimensions = await raceLogo.evaluate((image) => ({
+    width: image.naturalWidth,
+    height: image.naturalHeight
+  }));
+  expect(logoDimensions.width).toBe(960);
+  expect(logoDimensions.height).toBe(874);
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await page.evaluate(() =>
+    document.documentElement.scrollWidth <= document.documentElement.clientWidth
+  )).toBe(true);
+
+  const assets = [
+    "/assets/fuchsjagd/icon-192.png",
+    "/assets/fuchsjagd/icon-512.png",
+    "/assets/fuchsjagd/icon-maskable-512.png",
+    "/assets/fuchsjagd/race-logo.png",
+    "/assets/fuchsjagd/race-logo.webp",
+    "/assets/fuchsjagd/qr-logo.png",
+    "/assets/fuchsjagd/illustration.png"
+  ];
+  await expect.poll(() => page.evaluate(() =>
+    navigator.serviceWorker.controller !== null
+  )).toBe(true);
+  await page.reload();
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    return true;
+  });
+  await page.context().setOffline(true);
+  const offlineStatuses = await page.evaluate(async (paths) => Promise.all(
+    paths.map(async (path) => (await fetch(path)).status)
+  ), assets);
+  expect(offlineStatuses).toEqual(assets.map(() => 200));
+});
+
 test("participant action slot stays aligned without horizontal overflow across target widths", async ({ isolatedPage: page }) => {
   await page.clock.install({ time: new Date("2025-03-03T10:00:00.000Z") });
   await injectTestRaceConfig(page);
@@ -205,7 +265,9 @@ test("maximum-duration countdown shows a single overrun notification and does no
   await expect(page.locator("#notification")).toBeHidden();
 
   await page.goto(createTestQrUrl(page, station("station", 1), testSecrets.station1));
+  await expect(page.locator("#completed-count")).toHaveText("1/3 Stationen abgeschlossen");
   await page.goto(createTestQrUrl(page, station("station", 2), testSecrets.station2));
+  await expect(page.locator("#completed-count")).toHaveText("2/3 Stationen abgeschlossen");
   await page.goto(createTestQrUrl(page, station("finish"), testSecrets.finish));
   await expect(page.locator("#completed-time-limit")).toHaveText("Zeitlimit überschritten");
   await expect(page.locator("#completed-view")).toBeVisible();

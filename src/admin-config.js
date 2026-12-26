@@ -42,6 +42,9 @@ export function createDraftFromPublished(published) {
   draft.logoDataUrl = typeof draft.logoDataUrl === "string"
     ? draft.logoDataUrl
     : null;
+  draft.qrLogoDataUrl = typeof draft.qrLogoDataUrl === "string"
+    ? draft.qrLogoDataUrl
+    : null;
   draft.qrLogoEnabled = draft.qrLogoEnabled === true;
   let start = draft.stations.find((station) => station.kind === "start");
   let finish = draft.stations.find((station) => station.kind === "finish");
@@ -154,14 +157,32 @@ export function validateAdministrationDraft(draft) {
         : "Das Logo muss eine gültige PNG-, JPEG- oder WebP-Datei sein.");
     }
   }
+  if (draft.qrLogoDataUrl !== undefined && draft.qrLogoDataUrl !== null) {
+    const logoValidation = validateRaceLogoDataUrl(draft.qrLogoDataUrl);
+    if (!logoValidation.valid) {
+      errors.push(logoValidation.code === "too-large"
+        ? "Das QR-Code-Logo darf höchstens 512 KiB groß sein."
+        : "Das QR-Code-Logo muss eine gültige PNG-, JPEG- oder WebP-Datei sein.");
+    }
+  }
   if (
     draft.qrLogoEnabled !== undefined &&
     typeof draft.qrLogoEnabled !== "boolean"
   ) {
     errors.push("Die QR-Code-Logo-Einstellung ist ungültig.");
   }
-  if (draft.qrLogoEnabled === true && !draft.logoDataUrl) {
+  if (
+    draft.qrLogoEnabled === true &&
+    !draft.logoDataUrl &&
+    !draft.qrLogoDataUrl
+  ) {
     errors.push("Für das QR-Code-Logo muss ein gültiges Logo vorhanden sein.");
+  }
+  if (
+    draft.illustrationUrl !== undefined &&
+    draft.illustrationUrl !== "./assets/fuchsjagd/illustration.png"
+  ) {
+    errors.push("Die Illustrationsgrafik muss eine lokal verfügbare Fuchsjagd-Datei sein.");
   }
 
   const intermediateStations = draft.stations
@@ -291,6 +312,9 @@ export function draftsDiffer(published, draft) {
     if (normalized.logoDataUrl === null) {
       delete normalized.logoDataUrl;
     }
+    if (normalized.qrLogoDataUrl === null) {
+      delete normalized.qrLogoDataUrl;
+    }
     if (normalized.qrLogoEnabled === false) {
       delete normalized.qrLogoEnabled;
     }
@@ -326,6 +350,8 @@ export function createDraftFingerprint(draft) {
   if (
     Object.prototype.hasOwnProperty.call(draft, "welcomeText") ||
     Object.prototype.hasOwnProperty.call(draft, "logoDataUrl") ||
+    Object.prototype.hasOwnProperty.call(draft, "qrLogoDataUrl") ||
+    Object.prototype.hasOwnProperty.call(draft, "illustrationUrl") ||
     Object.prototype.hasOwnProperty.call(draft, "qrLogoEnabled")
   ) {
     fingerprint.welcomeText = typeof draft.welcomeText === "string"
@@ -334,6 +360,14 @@ export function createDraftFingerprint(draft) {
     fingerprint.logoDataUrl = typeof draft.logoDataUrl === "string"
       ? draft.logoDataUrl
       : null;
+    if (Object.prototype.hasOwnProperty.call(draft, "qrLogoDataUrl")) {
+      fingerprint.qrLogoDataUrl = typeof draft.qrLogoDataUrl === "string"
+        ? draft.qrLogoDataUrl
+        : null;
+    }
+    if (Object.prototype.hasOwnProperty.call(draft, "illustrationUrl")) {
+      fingerprint.illustrationUrl = draft.illustrationUrl;
+    }
     if (Object.prototype.hasOwnProperty.call(draft, "qrLogoEnabled")) {
       fingerprint.qrLogoEnabled = draft.qrLogoEnabled === true;
     }

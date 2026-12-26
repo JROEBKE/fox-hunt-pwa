@@ -1,4 +1,4 @@
-const CACHE_NAME = "schnitzeljagd-shell-v15";
+const CACHE_NAME = "schnitzeljagd-shell-v16";
 const CACHE_PREFIX = "schnitzeljagd-shell-";
 const SHELL_URLS = [
   "./",
@@ -8,10 +8,13 @@ const SHELL_URLS = [
   "./admin.html",
   "./styles.css",
   "./manifest.webmanifest",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
-  "./icons/icon-maskable-192.png",
-  "./icons/icon-maskable-512.png",
+  "./assets/fuchsjagd/icon-192.png",
+  "./assets/fuchsjagd/icon-512.png",
+  "./assets/fuchsjagd/icon-maskable-512.png",
+  "./assets/fuchsjagd/race-logo.png",
+  "./assets/fuchsjagd/race-logo.webp",
+  "./assets/fuchsjagd/qr-logo.png",
+  "./assets/fuchsjagd/illustration.png",
   "./src/app.js",
   "./src/admin.js",
   "./src/admin-config.js",

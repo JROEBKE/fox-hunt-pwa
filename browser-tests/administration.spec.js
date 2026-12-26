@@ -108,6 +108,20 @@ test("administration saves, restores, and discards welcome text and a validated 
   await expect(page.locator("#race-logo-preview-container")).toBeHidden();
 });
 
+test("Fuchsjagd example keeps its distinct QR logo optional by default", async ({ isolatedPage: page }) => {
+  const config = JSON.parse(await readFile(
+    new URL("../race.config.json", import.meta.url),
+    "utf8"
+  ));
+  await useTestRaceConfig(page, () => config);
+  await page.goto("/admin.html");
+
+  await expect(page.locator("#race-logo-preview-container")).toBeVisible();
+  await expect(page.locator("#qr-race-logo-preview-container")).toBeVisible();
+  await expect(page.locator("#qr-logo-enabled")).toBeEnabled();
+  await expect(page.locator("#qr-logo-enabled")).not.toBeChecked();
+});
+
 test("administration detects a published configuration conflict and offers both choices", async ({ isolatedPage: page }) => {
   let published = structuredClone(testRace);
   await useTestRaceConfig(page, () => published);
@@ -256,6 +270,11 @@ test("QR logo setting persists, decodes, embeds in PDF, and restores exactly", a
     mimeType: "image/png",
     buffer: await readFile(new URL("../icons/icon-192.png", import.meta.url))
   });
+  await page.locator("#qr-race-logo").setInputFiles({
+    name: "qr-logo.png",
+    mimeType: "image/png",
+    buffer: await readFile(new URL("../assets/fuchsjagd/qr-logo.png", import.meta.url))
+  });
 
   const qrLogoSetting = page.getByRole("checkbox", {
     name: "Logo in QR-Codes anzeigen"
@@ -266,6 +285,7 @@ test("QR logo setting persists, decodes, embeds in PDF, and restores exactly", a
   await expect(page.locator("#save-status")).toHaveText("Entwurf gespeichert");
   await page.reload();
   await expect(qrLogoSetting).not.toBeChecked();
+  await expect(page.locator("#qr-race-logo-preview-container")).toBeVisible();
 
   await page.getByRole("button", { name: "Schnitzeljagd generieren" }).click();
   await expect(page.locator("#qr-previews canvas")).toHaveCount(4);
@@ -279,6 +299,7 @@ test("QR logo setting persists, decodes, embeds in PDF, and restores exactly", a
   expect(generated.sourceDraft.qrLogoEnabled).toBe(true);
   expect(generated.config.raceId).toBe(standardGeneration.config.raceId);
   expect(generated.config.logoDataUrl).toMatch(/^data:image\/png;base64,/);
+  expect(generated.config.qrLogoDataUrl).toMatch(/^data:image\/png;base64,/);
   expect(Object.hasOwn(generated.config, "qrLogoEnabled")).toBe(false);
   expect(generated.secrets).toEqual(standardGeneration.secrets);
   expect(generated.qrArtifacts).toEqual(standardGeneration.qrArtifacts);
@@ -289,7 +310,7 @@ test("QR logo setting persists, decodes, embeds in PDF, and restores exactly", a
     const { createQrRenderPlan } = await import("./src/qr-renderer.js");
     const canvas = document.querySelector("#qr-previews canvas");
     const image = new Image();
-    image.src = document.querySelector("#race-logo-preview").src;
+    image.src = document.querySelector("#qr-race-logo-preview").src;
     await image.decode();
     const plan = createQrRenderPlan(
       "sample payload",
@@ -333,7 +354,10 @@ test("QR logo setting persists, decodes, embeds in PDF, and restores exactly", a
   await page.getByRole("button", { name: "QR-Codes als PDF herunterladen" }).click();
   const restoredPdfDownload = await restoredPdfDownloadPromise;
   expect(await readFile(await restoredPdfDownload.path())).toEqual(pdfBytes);
-  await page.getByRole("button", { name: "Logo entfernen" }).click();
+  await page.getByRole("button", { name: "Logo entfernen", exact: true }).click();
+  await expect(qrLogoSetting).toBeEnabled();
+  await expect(qrLogoSetting).toBeChecked();
+  await page.getByRole("button", { name: "QR-Code-Logo entfernen" }).click();
   await expect(qrLogoSetting).toBeDisabled();
   await expect(qrLogoSetting).not.toBeChecked();
 });

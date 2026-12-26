@@ -36,3 +36,9 @@ The browser-test tooling is development-only and is not included in the producti
   - Vendored locally; no CDN or external runtime request.
 
 `package.json` declares no third-party production runtime dependencies. The vendored `qrcode.mjs` provenance is verified against upstream tag `js2.0.4` and commit `83b7e8fe3fddd3b0368dbafd6ce56995bd25e3c8` by byte equality.
+
+## User-provided graphics
+
+The files in `assets/fuchsjagd/` were supplied with the project task. The source archive identifies `race-logo.png` as the original club logo and `qr-logo.png` as its simplified QR-center image, but does not state distribution licenses or confirm publication rights. The archive notes that some supplied artwork was generated with Copilot; `generated-logo.png` is an AI reinterpretation and is not used. These graphics are not covered by the repository's MIT license. Confirm rights before public distribution.
+
+`assets/fuchsjagd/race-logo.webp` is a browser-native WebP derivative of the supplied `race-logo.png`, encoded at quality 1.0 to fit the existing 512 KiB image limit. No additional image-processing dependency is used.

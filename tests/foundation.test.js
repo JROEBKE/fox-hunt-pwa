@@ -36,6 +36,8 @@ test("administration exposes explicit draft controls and conflict actions", asyn
   assert.match(html, /id="race-name"/);
   assert.match(html, /id="configuration-conflict"/);
   assert.match(html, /Neu veröffentlichte Konfiguration laden/);
+  assert.match(html, /id="qr-race-logo"/);
+  assert.match(html, /id="qr-logo-enabled"/);
 });
 
 test("administration exposes Phase 2B generation and downloads", async () => {
@@ -117,7 +119,7 @@ test("service worker cache is versioned and waits for an explicit update", async
     new URL("../sw.js", import.meta.url),
     "utf8"
   );
-  assert.match(serviceWorker, /schnitzeljagd-shell-v15/);
+  assert.match(serviceWorker, /schnitzeljagd-shell-v16/);
   assert.match(serviceWorker, /src\/participant-view\.js/);
   assert.match(serviceWorker, /src\/camera-scanner\.js/);
   assert.match(serviceWorker, /src\/status-notification\.js/);
@@ -180,28 +182,71 @@ test("the service worker pre-caches every local runtime module", async () => {
   }
 });
 
-test("manifest declares standard and maskable icons", async () => {
+test("manifest declares the provided standard and maskable icons", async () => {
   const manifest = JSON.parse(await readFile(
     new URL("../manifest.webmanifest", import.meta.url),
     "utf8"
   ));
+  assert.equal(manifest.start_url, "./index.html");
+  assert.equal(manifest.scope, "./");
   const sources = manifest.icons.map((icon) => icon.src);
 
   assert.deepEqual(sources, [
-    "./icons/icon-192.png",
-    "./icons/icon-512.png",
-    "./icons/icon-maskable-192.png",
-    "./icons/icon-maskable-512.png"
+    "./assets/fuchsjagd/icon-192.png",
+    "./assets/fuchsjagd/icon-512.png",
+    "./assets/fuchsjagd/icon-maskable-512.png"
   ]);
-  assert.ok(manifest.icons.some((icon) =>
-    icon.purpose === "any" && icon.sizes === "192x192"
-  ));
-  assert.ok(manifest.icons.some((icon) =>
-    icon.purpose === "maskable" && icon.sizes === "512x512"
-  ));
+  assert.deepEqual(
+    manifest.icons.map(({ sizes, purpose }) => ({ sizes, purpose })),
+    [
+      { sizes: "192x192", purpose: "any" },
+      { sizes: "512x512", purpose: "any" },
+      { sizes: "512x512", purpose: "maskable" }
+    ]
+  );
 
   for (const icon of manifest.icons) {
-    await stat(new URL(`../${icon.src.replace("./", "")}`, import.meta.url));
+    const bytes = await readFile(
+      new URL(`../${icon.src.replace("./", "")}`, import.meta.url)
+    );
+    assert.equal(bytes.toString("ascii", 1, 4), "PNG");
+    assert.equal(bytes.readUInt32BE(16), Number.parseInt(icon.sizes, 10));
+    assert.equal(bytes.readUInt32BE(20), Number.parseInt(icon.sizes, 10));
+  }
+});
+
+test("race schema describes optional QR logo and bundled illustration fields", async () => {
+  const schema = JSON.parse(await readFile(
+    new URL("../schema/race.config.schema.json", import.meta.url),
+    "utf8"
+  ));
+  assert.equal(schema.additionalProperties, false);
+  assert.ok(schema.properties.qrLogoDataUrl);
+  assert.equal(
+    schema.properties.illustrationUrl.const,
+    "./assets/fuchsjagd/illustration.png"
+  );
+});
+
+test("Fuchsjagd graphics exist and are included in the offline shell", async () => {
+  const serviceWorker = await readFile(
+    new URL("../sw.js", import.meta.url),
+    "utf8"
+  );
+  const assets = [
+    "icon-192.png",
+    "icon-512.png",
+    "icon-maskable-512.png",
+    "race-logo.png",
+    "race-logo.webp",
+    "qr-logo.png",
+    "illustration.png"
+  ];
+
+  for (const asset of assets) {
+    const path = `./assets/fuchsjagd/${asset}`;
+    assert.ok(serviceWorker.includes(`"${path}"`), `${path} must be precached`);
+    await stat(new URL(`../${path.slice(2)}`, import.meta.url));
   }
 });
 

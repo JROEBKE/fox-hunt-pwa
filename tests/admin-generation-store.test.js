@@ -212,6 +212,7 @@ test("generation snapshot survives reload and restores exact secrets, QR payload
 test("QR-logo option persists in generations while legacy snapshots remain valid", async () => {
   const draft = createDraft();
   draft.logoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+  draft.qrLogoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
   draft.qrLogoEnabled = true;
   const generated = await generateSnapshot(draft);
   const idb = createFakeIndexedDb();
@@ -219,6 +220,7 @@ test("QR-logo option persists in generations while legacy snapshots remain valid
   const restored = await loadGeneratedSnapshot(idb.api);
 
   assert.equal(restored.sourceDraft.qrLogoEnabled, true);
+  assert.equal(restored.config.qrLogoDataUrl, draft.qrLogoDataUrl);
   assert.equal(Object.hasOwn(restored.config, "qrLogoEnabled"), false);
   assert.deepEqual(restored.qrArtifacts, generated.qrArtifacts);
 

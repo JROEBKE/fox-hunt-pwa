@@ -18,6 +18,8 @@ export function validateRaceConfig(config) {
     "maxDurationMinutes",
     "welcomeText",
     "logoDataUrl",
+    "qrLogoDataUrl",
+    "illustrationUrl",
     "stations"
   ]);
   const allowedStationProperties = new Set([
@@ -60,6 +62,20 @@ export function validateRaceConfig(config) {
         ? "Das Logo darf höchstens 512 KiB groß sein."
         : "Das Logo muss eine gültige PNG-, JPEG- oder WebP-Datei sein.");
     }
+  }
+  if (Object.prototype.hasOwnProperty.call(config, "qrLogoDataUrl")) {
+    const logoValidation = validateRaceLogoDataUrl(config.qrLogoDataUrl);
+    if (!logoValidation.valid) {
+      errors.push(logoValidation.code === "too-large"
+        ? "Das QR-Code-Logo darf höchstens 512 KiB groß sein."
+        : "Das QR-Code-Logo muss eine gültige PNG-, JPEG- oder WebP-Datei sein.");
+    }
+  }
+  if (
+    Object.prototype.hasOwnProperty.call(config, "illustrationUrl") &&
+    config.illustrationUrl !== "./assets/fuchsjagd/illustration.png"
+  ) {
+    errors.push("Die Illustrationsgrafik muss eine lokal verfügbare Fuchsjagd-Datei sein.");
   }
   if (typeof config.isSample !== "boolean") {
     errors.push("Der Wert isSample muss ein Boolean sein.");

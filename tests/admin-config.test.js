@@ -210,10 +210,32 @@ test("welcome text and logo are retained in draft save/load and fingerprinting",
   ));
 });
 
+test("distinct QR logo persists independently and keeps the QR option available", () => {
+  const storage = createMemoryStorage();
+  const draft = createDraftFromPublished(published);
+  draft.logoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+  draft.qrLogoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+  draft.qrLogoEnabled = true;
+  assert.deepEqual(validateAdministrationDraft(draft), []);
+  saveDraft(storage, draft, published);
+
+  const restored = loadDraft(storage);
+  assert.equal(restored.qrLogoDataUrl, draft.qrLogoDataUrl);
+  assert.equal(restored.qrLogoEnabled, true);
+  restored.logoDataUrl = null;
+  assert.deepEqual(validateAdministrationDraft(restored), []);
+  assert.notEqual(createDraftFingerprint(restored), createDraftFingerprint(draft));
+
+  restored.qrLogoDataUrl = null;
+  restored.qrLogoEnabled = false;
+  assert.deepEqual(validateAdministrationDraft(restored), []);
+});
+
 test("new draft from legacy published config has no logo and uses editable default text", () => {
   const draft = createDraftFromPublished(published);
   assert.equal(draft.welcomeText, "");
   assert.equal(draft.logoDataUrl, null);
+  assert.equal(draft.qrLogoDataUrl, null);
   assert.equal(draftsDiffer(published, draft), false);
 });
 

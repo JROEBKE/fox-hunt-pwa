@@ -87,9 +87,28 @@ test("optional race branding is validated and legacy configs remain valid", asyn
   assert.equal(validateRaceConfig(config).valid, false);
 });
 
+test("distinct QR logo and bundled illustration are optional validated assets", async () => {
+  const config = await loadExampleConfig();
+  delete config.logoDataUrl;
+  delete config.qrLogoDataUrl;
+  delete config.illustrationUrl;
+  assert.equal(validateRaceConfig(config).valid, true);
+
+  config.qrLogoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+  config.illustrationUrl = "./assets/fuchsjagd/illustration.png";
+  assert.equal(validateRaceConfig(config).valid, true);
+
+  config.illustrationUrl = "https://example.org/illustration.png";
+  assert.equal(validateRaceConfig(config).valid, false);
+});
+
 test("config rejects SVG, malformed, and oversized logos", async () => {
   const config = await loadExampleConfig();
   config.logoDataUrl = "data:image/svg+xml;base64,PHN2Zz4=";
+  assert.equal(validateRaceConfig(config).valid, false);
+
+  config.qrLogoDataUrl = "data:image/svg+xml;base64,PHN2Zz4=";
+  delete config.logoDataUrl;
   assert.equal(validateRaceConfig(config).valid, false);
 
   config.logoDataUrl = `data:image/png;base64,${Buffer.alloc(

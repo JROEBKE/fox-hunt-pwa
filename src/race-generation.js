@@ -100,6 +100,12 @@ export async function generateRaceSnapshot({
   if (typeof draft.logoDataUrl === "string" && draft.logoDataUrl) {
     config.logoDataUrl = draft.logoDataUrl;
   }
+  if (typeof draft.qrLogoDataUrl === "string" && draft.qrLogoDataUrl) {
+    config.qrLogoDataUrl = draft.qrLogoDataUrl;
+  }
+  if (typeof draft.illustrationUrl === "string") {
+    config.illustrationUrl = draft.illustrationUrl;
+  }
 
   const snapshot = {
     snapshotVersion: GENERATED_SNAPSHOT_VERSION,

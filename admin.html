@@ -26,7 +26,7 @@
       <header class="admin-heading">
         <div>
           <p class="eyebrow">Administration</p>
-          <h1>Rennkonfiguration bearbeiten</h1>
+          <h1>Strecke bearbeiten</h1>
         </div>
         <div class="status-stack">
           <p id="draft-status" class="status-banner" role="status" aria-live="polite">Veröffentlichte Konfiguration wird geladen…</p>
@@ -86,6 +86,14 @@
               <div id="race-logo-preview-container" class="race-logo-preview" hidden>
                 <img id="race-logo-preview" alt="">
                 <button id="remove-race-logo" class="danger-button" type="button">Logo entfernen</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="qr-race-logo">Eigenes Logo für QR-Codes (PNG, JPEG oder WebP; höchstens 512 KiB)</label>
+              <input id="qr-race-logo" name="qrRaceLogo" type="file" accept="image/png,image/jpeg,image/webp">
+              <div id="qr-race-logo-preview-container" class="race-logo-preview" hidden>
+                <img id="qr-race-logo-preview" alt="">
+                <button id="remove-qr-race-logo" class="danger-button" type="button">QR-Code-Logo entfernen</button>
               </div>
             </div>
           </div>

@@ -16,6 +16,7 @@ Manual-device items must include device, OS, browser version, and test date befo
 | --- | --- | --- |
 | Static hosting; no backend, database server, or participant upload | Passed | Runtime code uses same-origin static fetches and browser storage only. |
 | GitHub Pages project-path URLs | Passed | Manifest and worker resources use application-relative paths; generated QR URL path is tested. |
+| Fuchsjagd PWA icons and graphics | Passed | Manifest references available 192x192/512x512 standard icons and a 512x512 maskable icon; browser tests verified all bundled graphics remain fetchable offline. |
 | Initial online participant shell and legal routes | Passed | Local browser loaded the participant route and both legal views; deployment remains untested. |
 | First-ever launch while offline is not claimed | Passed | Documented as unsupported; no race configuration is cached. |
 | Offline reopening after installation | Passed | Local browser reopened the cached participant shell and both legal pages with network disabled; installed-device behavior remains untested. |
@@ -33,7 +34,8 @@ Manual-device items must include device, OS, browser version, and test date befo
 | Privacy/imprint navigation, noindex metadata, robots, and no sitemap | Passed | Unit tests inspect all HTML routes, links, robots.txt, and absent sitemap. |
 | Administration draft conflict behavior | Passed | Existing draft and published-baseline tests pass. |
 | Administration maximum-duration save/reload/generation/countdown/clear | Passed | Playwright browser test sets 15 minutes, reloads the draft, verifies generated JSON, verifies the participant countdown, clears the duration, verifies generated `null`, and verifies countdown removal. |
-| Participant welcome text and logo configuration | Passed | Playwright admin workflow saved, restored, and discarded welcome text and a validated raster logo; generation included both fields, and the participant browser workflow rendered them. Unit tests reject malformed, unsupported, signature-mismatched, and oversized logos. |
+| Participant and distinct QR logo configuration | Passed | Playwright saved/restored a separate QR-center logo, confirmed it remains opt-in, decoded generated QR images, verified the logo is embedded in the PDF, and compared the restored preview/PDF. Removing one logo preserves the option while the other exists; removing both disables it. |
+| Fuchsjagd welcome graphics and offline assets | Passed | Browser checks rendered the configured official-logo WebP and optional illustration without distortion/overflow and fetched every bundled graphic from the app-shell cache with the network disabled. |
 | Legacy draft remains clean without optional branding | Passed | Unit regression test confirms default empty welcome text/no logo does not mark a legacy published configuration as changed. |
 | Generated race survives administration reload and restores exact artifacts | Passed | Playwright generated a race, reloaded admin, restored the same snapshot, and compared the exact public JSON and PDF output. IDs, station secrets, and QR payloads are read from the separate generated-snapshot store. |
 | Generated-snapshot integrity and failed replacement | Passed | Unit tests reject unsupported/corrupted and mismatched race/station/commitment/QR data; quota failure leaves the prior snapshot unchanged. |
@@ -44,8 +46,8 @@ Manual-device items must include device, OS, browser version, and test date befo
 
 | Check | Status | Evidence / remaining action |
 | --- | --- | --- |
-| Complete unit suite | Passed | 108 unit tests passed on 2026-12-26 with Node.js v26.15.1. Rerun `npm test` after future code changes. |
-| Playwright browser functional suite | Passed | `npm run test:all`: 12 browser tests passed on 2026-12-26 with Playwright 1.66.1 / Chromium 161.0.8219.4 (npm 11.21.3). Coverage includes administration drafts/conflicts/welcome-text/logo/duration save/reload/generation/countdown-clear, race generation/persist/reload/restore/overwrite/QR/JSON/PDF downloads; participant start, timer/countdown/overtime, scan validation, finish, reload, responsive action layout at 320/375/390/430/768 px, branding, notifications, disclosures, reset, PNG, offline continuation, legal links, and noindex. |
+| Complete unit suite | Passed | `npm test`: 113 unit tests passed on 2026-12-26 with Node.js v26.15.1. Rerun after future code changes. |
+| Playwright browser functional suite | Passed | `npm run test:browser`: 14 browser tests passed on 2026-12-26 with Playwright 1.66.1 / Chromium 161.0.8219.4. Coverage includes administration drafts/conflicts/welcome-text and separate QR-logo save/reload/generation, QR decoding/PDF, duration, and restoration; participant start, timer/countdown/overtime, scan validation, finish, reload, responsive action layout at 320/375/390/430/768 px, branding and optional illustration, notifications, disclosures, reset, PNG, offline continuation and graphics, legal links, and noindex. |
 | Generated-race persistence unit coverage | Passed | Tests cover exact snapshot restoration, public-config/schema and cryptographic/QR consistency, unsupported/corrupt data, IDB unavailability/read/open/transaction/quota errors, atomic replacement, previous-snapshot preservation, and database isolation. |
 | JavaScript syntax | Passed | All project JavaScript files outside `node_modules` checked with `node --check`; repeat after future code changes. |
 | Service worker runtime-module precache coverage | Passed | Test walks participant/admin static and dynamic import graphs against the worker cache list. |
@@ -70,6 +72,7 @@ Manual-device items must include device, OS, browser version, and test date befo
 | No analytics, tracking cookies, geolocation, CDN, or progress upload | Passed | Static source review; hosting-provider access logs remain outside app control. |
 | Local storage tampering, clock changes, and QR sharing | Passed | Accepted product limitations documented; no anti-cheat guarantee is made. |
 | MIT project license | Passed | `LICENSE` is present. |
+| User-provided graphics distribution rights | Not tested | The supplied archive does not provide licenses or confirm publication rights; verify before deployment. |
 | jsQR license and version | Passed | Local jsQR 1.4.0 with Apache-2.0 notice/license file. |
 | QR Code Generator exact upstream version | Passed | `vendor/qrcode.mjs` matches upstream `kazuhikoarase/qrcode-generator` tag `js2.0.4`, commit `83b7e8fe3fddd3b0368dbafd6ce56995bd25e3c8`, file `js/dist/qrcode.mjs`, by SHA-256 comparison. MIT provenance is documented in `THIRD_PARTY_NOTICES.md`. |
 | Operator-specific privacy and imprint content | Failed | Pages are placeholders; complete and legally review them before publication. |
@@ -78,7 +81,8 @@ Manual-device items must include device, OS, browser version, and test date befo
 ## Release blockers
 
 1. Complete operator-specific Datenschutz and Impressum content and review.
-2. Complete manual Android/iOS, accessibility, and printed-QR checks. Offline reset/PNG and automated administration/participant workflows passed in Playwright; these do not substitute for physical-device checks.
+2. Complete manual Android/iOS, accessibility, and printed-QR checks, including QR codes with the optional center logo. Offline reset/PNG and automated administration/participant workflows passed in Playwright; these do not substitute for physical-device checks.
+3. Confirm publication rights for the supplied Fuchsjagd graphics.
 4. Verify the deployed GitHub Pages project path and noindex behavior before distributing START QR codes.
 
 ## Android manual test case (not run)
@@ -96,7 +100,7 @@ Manual-device items must include device, OS, browser version, and test date befo
 3. Complete all stations and FINISH; verify final duration/count, notification, scan-history disclosure, and PNG download/share.
 4. With an active session and the app installed, disable connectivity; reopen the app, scan another printed station and FINISH, reset with confirmation, and generate the result image.
 5. Test a service-worker update during an active race; verify draft/session data remains and the app only reloads after accepting the update.
-6. Check keyboard operation, TalkBack announcements, contrast, text zoom/reflow, touch targets, and QR readability at intended print size.
+6. Check keyboard operation, TalkBack announcements, contrast, text zoom/reflow, touch targets, and readability of plain and center-logo QR codes at intended print size.
 
 ## iOS manual test case (not run)
 
@@ -113,4 +117,4 @@ Manual-device items must include device, OS, browser version, and test date befo
 3. Complete all stations and FINISH; verify final duration/count, notification, scan-history disclosure, and native sharing or PNG download fallback.
 4. With an active session and the app installed, disable connectivity; reopen the app and scan another printed station and FINISH. Verify and record external-camera-to-app handoff behavior separately; it is not guaranteed by the requirements.
 5. Test a service-worker update during an active race; verify session data remains and the app only reloads after accepting the update.
-6. Check keyboard operation, VoiceOver announcements, contrast, text zoom/reflow, touch targets, share behavior, and QR readability at intended print size.
+6. Check keyboard operation, VoiceOver announcements, contrast, text zoom/reflow, touch targets, share behavior, and readability of plain and center-logo QR codes at intended print size.
