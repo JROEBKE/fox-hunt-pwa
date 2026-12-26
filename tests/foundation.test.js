@@ -45,13 +45,13 @@ test("administration exposes Phase 2B generation and downloads", async () => {
     new URL("../admin.html", import.meta.url),
     "utf8"
   );
-  assert.match(html, />Schnitzeljagd generieren</);
-  assert.match(html, />Gespeicherte Schnitzeljagd laden</);
+  assert.match(html, />Fuchsjagd generieren</);
+  assert.match(html, />Gespeicherte Fuchsjagd laden</);
   assert.match(html, />Abbrechen</);
   assert.match(html, />Neu generieren</);
   assert.match(html, />Konfiguration herunterladen</);
   assert.match(html, />QR-Codes als PDF herunterladen</);
-  assert.match(html, /Noch keine Schnitzeljagd generiert/);
+  assert.match(html, /Noch keine Fuchsjagd generiert/);
   assert.match(html, /id="saved-generation-status"/);
 });
 
@@ -94,11 +94,11 @@ test("QR restoration suppresses a competing published-race notice during scan ha
   const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
   assert.match(
     app,
-    /reportRaceMismatch:\s*!hasPayload/
+    /reportHuntMismatch:\s*!hasPayload/
   );
   assert.match(
     app,
-    /reportRaceMismatch\s*&&\s*activeSession\s*&&\s*activeSession\.raceId\s*!==\s*config\.raceId/
+    /reportHuntMismatch\s*&&\s*activeSession\s*&&\s*activeSession\.raceId\s*!==\s*config\.raceId/
   );
 });
 
@@ -119,7 +119,7 @@ test("service worker cache is versioned and waits for an explicit update", async
     new URL("../sw.js", import.meta.url),
     "utf8"
   );
-  assert.match(serviceWorker, /schnitzeljagd-shell-v17/);
+  assert.match(serviceWorker, /schnitzeljagd-shell-v18/);
   assert.match(serviceWorker, /src\/participant-view\.js/);
   assert.match(serviceWorker, /src\/camera-scanner\.js/);
   assert.match(serviceWorker, /src\/status-notification\.js/);
@@ -237,7 +237,8 @@ test("Fuchsjagd graphics exist and are included in the offline shell", async () 
     "icon-192.png",
     "icon-512.png",
     "icon-maskable-512.png",
-    "logo.png"
+    "logo.png",
+    "qr-logo.png"
   ];
 
   for (const asset of assets) {

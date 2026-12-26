@@ -1,9 +1,9 @@
-import { validateRaceConfig } from "./race-config.js";
+import { validateHuntConfig } from "./race-config.js";
 
-export const RACE_SESSION_VERSION = 1;
+export const HUNT_SESSION_VERSION = 1;
 
-export function createRaceSession(configSnapshot, startTimestamp) {
-  if (!validateRaceConfig(configSnapshot).valid) {
+export function createHuntSession(configSnapshot, startTimestamp) {
+  if (!validateHuntConfig(configSnapshot).valid) {
     throw new TypeError("Die Konfiguration ist ungültig.");
   }
   if (!Number.isFinite(startTimestamp)) {
@@ -11,7 +11,7 @@ export function createRaceSession(configSnapshot, startTimestamp) {
   }
 
   return {
-    version: RACE_SESSION_VERSION,
+    version: HUNT_SESSION_VERSION,
     raceId: configSnapshot.raceId,
     configuration: structuredClone(configSnapshot),
     startTimestamp,
@@ -54,13 +54,13 @@ export function validateStoredSession(session) {
   if (!session || typeof session !== "object") {
     return false;
   }
-  if (session.version !== RACE_SESSION_VERSION) {
+  if (session.version !== HUNT_SESSION_VERSION) {
     return false;
   }
   if (typeof session.raceId !== "string" || !session.configuration) {
     return false;
   }
-  if (!validateRaceConfig(session.configuration).valid) {
+  if (!validateHuntConfig(session.configuration).valid) {
     return false;
   }
   if (!Number.isFinite(session.startTimestamp)) {

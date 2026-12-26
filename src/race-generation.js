@@ -18,7 +18,7 @@ function deepFreeze(value) {
   return value;
 }
 
-export async function generateRaceSnapshot({
+export async function generateHuntSnapshot({
   draft,
   applicationUrl,
   cryptoApi = globalThis.crypto
@@ -41,7 +41,7 @@ export async function generateRaceSnapshot({
     sourceDraft.qrLogoEnabled = true;
   }
 
-  const raceId = `r_${generateRandomToken(16, cryptoApi)}`;
+  const huntId = `r_${generateRandomToken(16, cryptoApi)}`;
   const startDraft = sourceDraft.stations.find((station) => station.kind === "start");
   const finishDraft = sourceDraft.stations.find((station) => station.kind === "finish");
   const intermediateDraft = sourceDraft.stations.filter((station) =>
@@ -93,7 +93,7 @@ export async function generateRaceSnapshot({
       stationSecret,
       payload: createQrPayloadUrl({
         applicationUrl,
-        raceId,
+        raceId: huntId,
         stationIdentifier,
         stationSecret
       })
@@ -102,7 +102,7 @@ export async function generateRaceSnapshot({
 
   const config = {
     schemaVersion: "1.0",
-    raceId,
+    raceId: huntId,
     name: sourceDraft.name.trim(),
     isSample: false,
     maxDurationMinutes: sourceDraft.maxDurationMinutes,

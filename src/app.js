@@ -1,10 +1,10 @@
 import { strings } from "./ui/strings.js";
-import { validateRaceConfig } from "./race-config.js";
+import { validateHuntConfig } from "./race-config.js";
 import { parseQrPayloadUrl } from "./qr-payload.js";
 import {
   processStartQr,
   processStationQr,
-  RaceEngineError
+  HuntEngineError
 } from "./race-engine.js";
 import {
   loadParticipantSession,
@@ -32,14 +32,15 @@ import {
 
 const elements = {
   notification: document.querySelector("#notification"),
+  completionConfetti: document.querySelector("#completion-confetti"),
   updateNotice: document.querySelector("#update-notice"),
   updateMessage: document.querySelector("#update-message"),
   updateApplication: document.querySelector("#update-application"),
   welcomeView: document.querySelector("#welcome-view"),
   stateLabel: document.querySelector("#state-label"),
   welcomeText: document.querySelector("#welcome-text"),
-  raceLogoContainer: document.querySelector("#race-logo-container"),
-  raceLogo: document.querySelector("#race-logo"),
+  huntLogoContainer: document.querySelector("#race-logo-container"),
+  huntLogo: document.querySelector("#race-logo"),
   participantAction: document.querySelector("#primary-action"),
   runningSecondaryActions: document.querySelector("#running-secondary-actions"),
   completedSecondaryActions: document.querySelector("#completed-secondary-actions"),
@@ -49,7 +50,7 @@ const elements = {
   resetCorruptSession: document.querySelector("#reset-corrupt-session"),
   runningView: document.querySelector("#running-view"),
   completedView: document.querySelector("#completed-view"),
-  raceName: document.querySelector("#race-name"),
+  huntName: document.querySelector("#race-name"),
   elapsedDuration: document.querySelector("#elapsed-duration"),
   completedCount: document.querySelector("#completed-count"),
   timeLimitCountdown: document.querySelector("#time-limit-countdown"),
@@ -110,13 +111,47 @@ let publishedConfig = null;
 let publishedConfigError = strings.configLoadError;
 let storedSessionCorrupt = false;
 let sessionLoadFailed = false;
-let raceConfigRequest = 0;
+let huntConfigRequest = 0;
 let timeLimitTrackingTimestamp = null;
 let timeLimitNotificationShown = false;
 let previousView = null;
 const statusNotification = createStatusNotification({
   element: elements.notification
 });
+let completionCelebrationTimeout = null;
+
+function celebrateCompletion() {
+  if (completionCelebrationTimeout !== null) {
+    clearTimeout(completionCelebrationTimeout);
+  }
+
+  const colors = ["#e0a526", "#25816c", "#cf4b3b", "#4b78a8", "#8a5ca6"];
+  const reducedMotion = globalThis.matchMedia?.(
+    "(prefers-reduced-motion: reduce)"
+  ).matches === true;
+  const fragment = document.createDocumentFragment();
+  for (let index = 0; index < 48; index += 1) {
+    const piece = document.createElement("span");
+    piece.className = "confetti-piece";
+    piece.style.setProperty("--confetti-left", `${Math.random() * 100}%`);
+    piece.style.setProperty("--confetti-start", `${Math.random() * 70}%`);
+    piece.style.setProperty("--confetti-size", `${6 + Math.random() * 8}px`);
+    piece.style.setProperty("--confetti-color", colors[index % colors.length]);
+    piece.style.setProperty("--confetti-duration", `${1.7 + Math.random()}s`);
+    piece.style.setProperty("--confetti-delay", `${Math.random() * 0.35}s`);
+    piece.style.setProperty("--confetti-drift", `${Math.random() * 160 - 80}px`);
+    piece.style.setProperty("--confetti-rotation", `${360 + Math.random() * 720}deg`);
+    fragment.append(piece);
+  }
+
+  elements.completionConfetti.replaceChildren(fragment);
+  elements.completionConfetti.hidden = false;
+  completionCelebrationTimeout = setTimeout(() => {
+    elements.completionConfetti.hidden = true;
+    elements.completionConfetti.replaceChildren();
+    completionCelebrationTimeout = null;
+  }, reducedMotion ? 1200 : 3200);
+}
 
 const elapsedTicker = createElapsedTicker({
   onTick: renderLiveTimer
@@ -270,9 +305,9 @@ function renderParticipant() {
   elements.participantDetails.hidden = isNotStarted;
   elements.runningSecondaryActions.hidden = !isRunning;
   elements.completedSecondaryActions.hidden = !isCompleted;
-  elements.raceName.textContent = isNotStarted
+  elements.huntName.textContent = isNotStarted
     ? configuration?.name || strings.appTitle
-    : model.raceName;
+    : model.huntName;
   elements.stateLabel.textContent = isNotStarted
     ? strings.stateReady
     : isRunning
@@ -288,13 +323,13 @@ function renderParticipant() {
     configuration?.logoDataUrl &&
     configuration.participantLogoEnabled !== false
   ) {
-    elements.raceLogo.src = configuration.logoDataUrl;
-    elements.raceLogo.alt = strings.raceLogoAlt;
-    elements.raceLogoContainer.hidden = false;
+    elements.huntLogo.src = configuration.logoDataUrl;
+    elements.huntLogo.alt = strings.huntLogoAlt;
+    elements.huntLogoContainer.hidden = false;
   } else {
-    elements.raceLogo.removeAttribute("src");
-    elements.raceLogo.alt = "";
-    elements.raceLogoContainer.hidden = true;
+    elements.huntLogo.removeAttribute("src");
+    elements.huntLogo.alt = "";
+    elements.huntLogoContainer.hidden = true;
   }
   if (previousView !== model.view && isCompleted) {
     elements.stationOverviewDetails.open = false;
@@ -342,12 +377,12 @@ function participantErrorMessage(error) {
   if (error instanceof CameraScannerError) {
     return error.message;
   }
-  if (!(error instanceof RaceEngineError)) {
+  if (!(error instanceof HuntEngineError)) {
     return strings.storageSaveError;
   }
   switch (error.code) {
-    case "wrong-race":
-      return strings.wrongRace;
+    case "wrong-hunt":
+      return strings.wrongHunt;
     case "unknown-station":
       return strings.unknownStation;
     case "finish-before-stations":
@@ -363,30 +398,30 @@ function participantErrorMessage(error) {
   }
 }
 
-async function loadRaceConfig({
+async function loadHuntConfig({
   reportError = true,
-  reportRaceMismatch = true
+  reportHuntMismatch = true
 } = {}) {
-  const requestId = ++raceConfigRequest;
+  const requestId = ++huntConfigRequest;
   publishedConfig = null;
   publishedConfigError = strings.configLoadError;
   try {
     const response = await fetch("./race.config.json", { cache: "no-store" });
     if (!response.ok) {
-      if (reportError && requestId === raceConfigRequest) {
+      if (reportError && requestId === huntConfigRequest) {
         setStatus(strings.configLoadError);
       }
       return false;
     }
     const config = await response.json();
-    const validation = validateRaceConfig(config);
+    const validation = validateHuntConfig(config);
     if (!validation.valid) {
-      if (reportError && requestId === raceConfigRequest) {
+      if (reportError && requestId === huntConfigRequest) {
         setStatus(strings.configLoadError);
       }
       return false;
     }
-    if (requestId !== raceConfigRequest) {
+    if (requestId !== huntConfigRequest) {
       return false;
     }
     publishedConfig = config;
@@ -394,19 +429,19 @@ async function loadRaceConfig({
       renderParticipant();
     }
     if (
-      reportRaceMismatch &&
+      reportHuntMismatch &&
       activeSession &&
       activeSession.raceId !== config.raceId
     ) {
-      setStatus(strings.newRacePublished);
+      setStatus(strings.newHuntPublished);
     }
     return true;
   } catch (error) {
-    if (requestId !== raceConfigRequest) {
+    if (requestId !== huntConfigRequest) {
       return false;
     }
     if (error instanceof TypeError) {
-      publishedConfigError = strings.offlineRaceUnavailable;
+      publishedConfigError = strings.offlineHuntUnavailable;
     }
     if (reportError) {
       setStatus(publishedConfigError);
@@ -444,6 +479,9 @@ async function processQrPayload(payload) {
       if (result.changed) {
         await saveParticipantSession(result.session);
         activeSession = result.session;
+        if (result.session.status === "completed") {
+          celebrateCompletion();
+        }
         const station = result.session.configuration.stations.find(
           (item) => item.id === parsed.stationIdentifier
         );
@@ -468,7 +506,7 @@ async function processQrPayload(payload) {
     }
 
     if (!publishedConfig) {
-      throw new RaceEngineError(
+      throw new HuntEngineError(
         "config-unavailable",
         publishedConfigError
       );
@@ -548,7 +586,7 @@ function openResetDialog() {
   elements.resetDialog.showModal();
 }
 
-async function resetRace() {
+async function resetHunt() {
   try {
     await resetParticipantSession();
     activeSession = null;
@@ -561,7 +599,7 @@ async function resetRace() {
     timeLimitTrackingTimestamp = null;
     timeLimitNotificationShown = false;
     renderParticipant();
-    void loadRaceConfig();
+    void loadHuntConfig();
     statusNotification.dismiss();
   } catch {
     setStatus(strings.storageResetError);
@@ -635,7 +673,7 @@ document.querySelector("#cancel-reset").addEventListener("click", () => {
 });
 document.querySelector("#confirm-reset").addEventListener("click", async () => {
   elements.resetDialog.close();
-  await resetRace();
+  await resetHunt();
 });
 elements.resetCorruptSession.addEventListener("click", openResetDialog);
 document.querySelector("#download-result").addEventListener("click", () => {
@@ -670,12 +708,12 @@ async function initializeParticipant() {
   }
 
   if (activeSession) {
-    void loadRaceConfig({
+    void loadHuntConfig({
       reportError: false,
-      reportRaceMismatch: !hasPayload
+      reportHuntMismatch: !hasPayload
     });
   } else if (!sessionLoadFailed && !storedSessionCorrupt) {
-    await loadRaceConfig({ reportError: !hasPayload });
+    await loadHuntConfig({ reportError: !hasPayload });
   }
   if (!activeSession) {
     renderParticipant();
@@ -695,7 +733,7 @@ registerServiceWorkerUpdates({
 });
 window.addEventListener("online", () => {
   if (activeSession || !publishedConfig) {
-    void loadRaceConfig({ reportError: !activeSession });
+    void loadHuntConfig({ reportError: !activeSession });
   }
 });
 

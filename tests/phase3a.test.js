@@ -3,20 +3,20 @@ import assert from "node:assert/strict";
 
 import { sha256Hex } from "../src/crypto-identifiers.js";
 import { createQrPayloadUrl, parseQrPayloadUrl } from "../src/qr-payload.js";
-import { validateRaceConfig } from "../src/race-config.js";
+import { validateHuntConfig } from "../src/race-config.js";
 import {
   processStartQr,
   processStationQr,
-  RaceEngineError
+  HuntEngineError
 } from "../src/race-engine.js";
 import {
   calculateElapsed,
   calculateMaximumDurationExceeded,
-  createRaceSession,
+  createHuntSession,
   getStationProgress,
   validateStoredSession
 } from "../src/race-state.js";
-import { generateRaceSnapshot } from "../src/race-generation.js";
+import { generateHuntSnapshot } from "../src/race-generation.js";
 import {
   createElapsedTicker,
   syncElapsedTicker
@@ -156,7 +156,7 @@ function createFakeIndexedDb({ failWrites = false, failReads = false } = {}) {
 
 test("valid START QR initializes a race session", async () => {
   const fixture = await createTestConfig();
-  assert.deepEqual(validateRaceConfig(fixture.config), { valid: true, errors: [] });
+  assert.deepEqual(validateHuntConfig(fixture.config), { valid: true, errors: [] });
   const qr = payload("https://example.org/", fixture.config.raceId, "start_test", fixture.secrets.start);
 
   const result = await processStartQr({
@@ -171,7 +171,7 @@ test("valid START QR initializes a race session", async () => {
   assert.equal(result.session.raceId, fixture.config.raceId);
 });
 
-test("invalid START QR and wrong-race START are rejected", async () => {
+test("invalid START QR and wrong-hunt START are rejected", async () => {
   const fixture = await createTestConfig();
   await assert.rejects(
     processStartQr({
@@ -179,7 +179,7 @@ test("invalid START QR and wrong-race START are rejected", async () => {
       config: fixture.config,
       timestamp: 1000
     }),
-    (error) => error instanceof RaceEngineError && error.code === "invalid-start"
+    (error) => error instanceof HuntEngineError && error.code === "invalid-start"
   );
 
   await assert.rejects(
@@ -188,7 +188,7 @@ test("invalid START QR and wrong-race START are rejected", async () => {
       config: fixture.config,
       timestamp: 1000
     }),
-    (error) => error instanceof RaceEngineError && error.code === "wrong-race"
+    (error) => error instanceof HuntEngineError && error.code === "wrong-hunt"
   );
 });
 
@@ -200,7 +200,7 @@ test("invalid START secret is rejected", async () => {
       config: fixture.config,
       timestamp: 1000
     }),
-    (error) => error instanceof RaceEngineError && error.code === "invalid-start-secret"
+    (error) => error instanceof HuntEngineError && error.code === "invalid-start-secret"
   );
 });
 
@@ -226,7 +226,7 @@ test("duplicate START does not restart the session", async () => {
 
 test("valid stations are unrestricted and duplicates are ignored", async () => {
   const fixture = await createTestConfig();
-  let session = createRaceSession(fixture.config, 1000);
+  let session = createHuntSession(fixture.config, 1000);
 
   const stationTwo = await processStationQr({
     payload: payload("https://example.org/", fixture.config.raceId, "station_two", fixture.secrets.stationTwo),
@@ -255,7 +255,7 @@ test("valid stations are unrestricted and duplicates are ignored", async () => {
 
 test("timestamp before START is rejected", async () => {
   const fixture = await createTestConfig();
-  const session = createRaceSession(fixture.config, 1000);
+  const session = createHuntSession(fixture.config, 1000);
 
   await assert.rejects(
     processStationQr({
@@ -263,7 +263,7 @@ test("timestamp before START is rejected", async () => {
       session,
       timestamp: 999
     }),
-    (error) => error instanceof RaceEngineError &&
+    (error) => error instanceof HuntEngineError &&
       error.code === "invalid-time-before-start"
   );
   assert.equal(session.scans.length, 0);
@@ -272,7 +272,7 @@ test("timestamp before START is rejected", async () => {
 
 test("timestamp before previous scan is rejected and equal timestamps are accepted", async () => {
   const fixture = await createTestConfig();
-  let session = createRaceSession(fixture.config, 1000);
+  let session = createHuntSession(fixture.config, 1000);
   session = (await processStationQr({
     payload: payload("https://example.org/", fixture.config.raceId, "station_two", fixture.secrets.stationTwo),
     session,
@@ -286,7 +286,7 @@ test("timestamp before previous scan is rejected and equal timestamps are accept
       session,
       timestamp: 2999
     }),
-    (error) => error instanceof RaceEngineError &&
+    (error) => error instanceof HuntEngineError &&
       error.code === "invalid-time"
   );
   assert.deepEqual(session, unchanged);
@@ -303,7 +303,7 @@ test("timestamp before previous scan is rejected and equal timestamps are accept
 
 test("normal increasing timestamps produce positive section durations", async () => {
   const fixture = await createTestConfig();
-  let session = createRaceSession(fixture.config, 1000);
+  let session = createHuntSession(fixture.config, 1000);
   session = (await processStationQr({
     payload: payload("https://example.org/", fixture.config.raceId, "station_one", fixture.secrets.stationOne),
     session,
@@ -323,7 +323,7 @@ test("normal increasing timestamps produce positive section durations", async ()
 test("rejected backward scan does not replace persisted session after reload", async () => {
   const indexedDBApi = createFakeIndexedDb();
   const fixture = await createTestConfig();
-  let session = createRaceSession(fixture.config, 1000);
+  let session = createHuntSession(fixture.config, 1000);
   session = (await processStationQr({
     payload: payload("https://example.org/", fixture.config.raceId, "station_one", fixture.secrets.stationOne),
     session,
@@ -337,7 +337,7 @@ test("rejected backward scan does not replace persisted session after reload", a
       session,
       timestamp: 2999
     }),
-    (error) => error instanceof RaceEngineError && error.code === "invalid-time"
+    (error) => error instanceof HuntEngineError && error.code === "invalid-time"
   );
   const restored = await loadParticipantSession(indexedDBApi);
   assert.equal(validateStoredSession(restored), true);
@@ -347,7 +347,7 @@ test("rejected backward scan does not replace persisted session after reload", a
 
 test("unknown stations and invalid station secrets are rejected", async () => {
   const fixture = await createTestConfig();
-  const session = createRaceSession(fixture.config, 1000);
+  const session = createHuntSession(fixture.config, 1000);
 
   await assert.rejects(
     processStationQr({
@@ -355,7 +355,7 @@ test("unknown stations and invalid station secrets are rejected", async () => {
       session,
       timestamp: 2000
     }),
-    (error) => error instanceof RaceEngineError && error.code === "unknown-station"
+    (error) => error instanceof HuntEngineError && error.code === "unknown-station"
   );
 
   await assert.rejects(
@@ -364,13 +364,13 @@ test("unknown stations and invalid station secrets are rejected", async () => {
       session,
       timestamp: 2000
     }),
-    (error) => error instanceof RaceEngineError && error.code === "invalid-secret"
+    (error) => error instanceof HuntEngineError && error.code === "invalid-secret"
   );
 });
 
 test("early FINISH is rejected and successful FINISH completes the race", async () => {
   const fixture = await createTestConfig();
-  let session = createRaceSession(fixture.config, 1000);
+  let session = createHuntSession(fixture.config, 1000);
   const finishPayload = payload("https://example.org/", fixture.config.raceId, "finish_test", fixture.secrets.finish);
 
   await assert.rejects(
@@ -379,7 +379,7 @@ test("early FINISH is rejected and successful FINISH completes the race", async 
       session,
       timestamp: 2000
     }),
-    (error) => error instanceof RaceEngineError && error.code === "finish-before-stations"
+    (error) => error instanceof HuntEngineError && error.code === "finish-before-stations"
   );
 
   for (const [stationId, secret, timestamp] of [
@@ -410,7 +410,7 @@ test("early FINISH is rejected and successful FINISH completes the race", async 
       session: finish.session,
       timestamp: 8000
     }),
-    (error) => error instanceof RaceEngineError && error.code === "completed"
+    (error) => error instanceof HuntEngineError && error.code === "completed"
   );
 });
 
@@ -430,7 +430,7 @@ test("elapsed, section, and maximum duration calculations are deterministic", ()
 
 test("stored session validation preserves configuration snapshot", async () => {
   const { config } = await createTestConfig();
-  const session = createRaceSession(config, 1000);
+  const session = createHuntSession(config, 1000);
   assert.equal(validateStoredSession(session), true);
 
   session.status = "unknown";
@@ -480,7 +480,7 @@ test("START is excluded from total and completed station counts", async () => {
 
 test("intermediate stations and FINISH count as completed stations", async () => {
   const fixture = await createTestConfig();
-  let session = createRaceSession(fixture.config, 1000);
+  let session = createHuntSession(fixture.config, 1000);
   const progress = () =>
     getStationProgress(session.configuration, session.completedStations);
 
@@ -580,7 +580,7 @@ test("Phase 2B generated START and station QR codes complete only after all stat
       { kind: "finish", name: "Ziel", description: "" }
     ]
   };
-  const snapshot = await generateRaceSnapshot({
+  const snapshot = await generateHuntSnapshot({
     draft: sourceDraft,
     applicationUrl: "https://example.org/scavanger-hunt-pwa/"
   });
@@ -601,7 +601,7 @@ test("Phase 2B generated START and station QR codes complete only after all stat
       session,
       timestamp: 2000
     }),
-    (error) => error instanceof RaceEngineError && error.code === "finish-before-stations"
+    (error) => error instanceof HuntEngineError && error.code === "finish-before-stations"
   );
   assert.equal(session.status, "running");
   assert.equal(session.completedStations.includes(finish.station.id), false);
@@ -642,14 +642,14 @@ test("Phase 2B generated START and station QR codes complete only after all stat
       session,
       timestamp: 6000
     }),
-    (error) => error instanceof RaceEngineError && error.code === "completed"
+    (error) => error instanceof HuntEngineError && error.code === "completed"
   );
 });
 
 test("completed state persists and survives session restoration in IndexedDB", async () => {
   const indexedDBApi = createFakeIndexedDb();
   const fixture = await createTestConfig();
-  let session = createRaceSession(fixture.config, 1000);
+  let session = createHuntSession(fixture.config, 1000);
   for (const [stationId, secret, timestamp] of [
     ["station_one", fixture.secrets.stationOne, 2000],
     ["station_two", fixture.secrets.stationTwo, 3000],
@@ -706,7 +706,7 @@ test("stored race snapshot supports offline scans and completion without publish
 test("corrupted participant data is rejected without deleting its stored record", async () => {
   const { config } = await createTestConfig();
   const indexedDBApi = createFakeIndexedDb();
-  const corrupted = createRaceSession(config, 1000);
+  const corrupted = createHuntSession(config, 1000);
   corrupted.configuration.stations[1].name = "";
   await saveParticipantSession(corrupted, indexedDBApi);
 
@@ -725,7 +725,7 @@ test("IndexedDB load distinguishes a missing session from interrupted storage op
   );
   await assert.rejects(
     saveParticipantSession(
-      createRaceSession((await createTestConfig()).config, 1000),
+      createHuntSession((await createTestConfig()).config, 1000),
       createFakeIndexedDb({ failWrites: true })
     ),
     (error) => error.name === "QuotaExceededError"
@@ -735,7 +735,7 @@ test("IndexedDB load distinguishes a missing session from interrupted storage op
 test("station progress is restored after reload and finishes at the correct total", async () => {
   const fixture = await createTestConfig();
   const indexedDBApi = createFakeIndexedDb();
-  let session = createRaceSession(fixture.config, 1000);
+  let session = createHuntSession(fixture.config, 1000);
 
   const firstStation = await processStationQr({
     payload: payload(

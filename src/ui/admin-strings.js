@@ -14,6 +14,7 @@ export const adminStrings = Object.freeze({
   logoFileInvalid: "Die Logo-Datei ist ungültig oder beschädigt.",
   logoPreviewAlt: "Vorschau des Schnitzeljagd-Logos",
   qrLogoPreviewAlt: "Vorschau des QR-Code-Logos",
+  defaultQrLogoUnavailable: "Das Standard-QR-Code-Logo konnte nicht geladen werden.",
   qrLogoEncodingFailed:
     "Die QR-Codes konnten mit Logo und Fehlerkorrektur H nicht sicher erstellt werden. Bitte kürzen Sie die QR-Adresse oder deaktivieren Sie das Logo in QR-Codes.",
   discardConfirmation:

@@ -1,4 +1,4 @@
-export const testRace = {
+export const testHuntConfig = {
   schemaVersion: "1.0",
   raceId: "browser-race-0001",
   name: "Browser-Test-Schnitzeljagd",
@@ -53,13 +53,13 @@ export function createTestQrUrl(page, station, secret) {
     : "http://127.0.0.1:4173/";
   const url = new URL("/index.html", baseUrl);
   url.searchParams.set("v", "1");
-  url.searchParams.set("race", testRace.raceId);
+  url.searchParams.set("race", testHuntConfig.raceId);
   url.searchParams.set("station", station.id);
   url.hash = `secret=${encodeURIComponent(secret)}`;
   return url.href;
 }
 
-export async function useTestRaceConfig(page, getConfig = () => testRace) {
+export async function useTestHuntConfig(page, getConfig = () => testHuntConfig) {
   page.on("pageerror", (error) => console.error("Browser page error:", error));
   await page.route("**/race.config.json", async (route) => {
     await route.fulfill({
@@ -70,7 +70,7 @@ export async function useTestRaceConfig(page, getConfig = () => testRace) {
   });
 }
 
-export async function injectTestRaceConfig(page, config = testRace) {
+export async function injectTestHuntConfig(page, config = testHuntConfig) {
   await page.addInitScript((fixture) => {
     const fetchImpl = window.fetch.bind(window);
     window.fetch = (input, options) => {

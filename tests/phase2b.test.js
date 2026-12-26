@@ -11,11 +11,11 @@ import {
   parseQrPayloadUrl
 } from "../src/qr-payload.js";
 import {
-  generateRaceSnapshot,
+  generateHuntSnapshot,
   isSnapshotOutdated
 } from "../src/race-generation.js";
 import { createDraftFingerprint, validateAdministrationDraft } from "../src/admin-config.js";
-import { validateRaceConfig } from "../src/race-config.js";
+import { validateHuntConfig } from "../src/race-config.js";
 import {
   createQrMatrix,
   createQrRenderPlan,
@@ -23,7 +23,7 @@ import {
   QrEncodingError
 } from "../src/qr-renderer.js";
 import { createQrPdf } from "../src/pdf-export.js";
-import { createRaceConfigJson } from "../src/config-download.js";
+import { createHuntConfigJson } from "../src/config-download.js";
 
 function createDraft(intermediateCount = 2) {
   const stations = [
@@ -62,12 +62,12 @@ function createDraft(intermediateCount = 2) {
 }
 
 test("secure race ID and station secrets use at least 128 random bits", () => {
-  const raceIdPart = generateRandomToken(16);
+  const huntIdPart = generateRandomToken(16);
   const secret = generateRandomToken(16);
 
-  assert.ok(raceIdPart.length >= 22);
+  assert.ok(huntIdPart.length >= 22);
   assert.ok(secret.length >= 22);
-  assert.notEqual(raceIdPart, generateRandomToken(16));
+  assert.notEqual(huntIdPart, generateRandomToken(16));
   assert.notEqual(secret, generateRandomToken(16));
 });
 
@@ -84,7 +84,7 @@ test("SHA-256 commitment matches a station secret", async () => {
 test("generated race is valid, immutable, and has no raw public secrets", async () => {
   const draft = createDraft(20);
   assert.deepEqual(validateAdministrationDraft(draft), []);
-  const snapshot = await generateRaceSnapshot({
+  const snapshot = await generateHuntSnapshot({
     draft,
     applicationUrl: "https://example.org/scavanger-hunt-pwa/"
   });
@@ -95,7 +95,7 @@ test("generated race is valid, immutable, and has no raw public secrets", async 
     draft.logoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
     draft.qrLogoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
     draft.illustrationUrl = "./assets/fuchsjagd/illustration.png";
-    const snapshot = await generateRaceSnapshot({
+    const snapshot = await generateHuntSnapshot({
       draft,
       applicationUrl: "https://example.org/scavanger-hunt-pwa/"
     });
@@ -108,17 +108,17 @@ test("generated race is valid, immutable, and has no raw public secrets", async 
     assert.equal(snapshot.config.illustrationUrl, undefined);
     assert.equal(snapshot.sourceDraft.illustrationUrl, draft.illustrationUrl);
     assert.equal(snapshot.sourceDraft.logoDataUrl, draft.logoDataUrl);
-    assert.deepEqual(validateRaceConfig(snapshot.config), { valid: true, errors: [] });
+    assert.deepEqual(validateHuntConfig(snapshot.config), { valid: true, errors: [] });
   });
 
   assert.equal(Object.isFrozen(snapshot), true);
   assert.equal(snapshot.config.stations.length, 22);
-  assert.deepEqual(validateRaceConfig(snapshot.config), { valid: true, errors: [] });
+  assert.deepEqual(validateHuntConfig(snapshot.config), { valid: true, errors: [] });
   assert.equal(snapshot.config.isSample, false);
   assert.equal(new Set(snapshot.secrets.map((item) => item.stationSecret)).size, 22);
   assert.equal(new Set(snapshot.config.stations.map((item) => item.id)).size, 22);
 
-  const json = createRaceConfigJson(snapshot.config);
+  const json = createHuntConfigJson(snapshot.config);
   assert.equal(json.includes('"secret":'), false);
   assert.equal(json.includes('"stationSecret":'), false);
 });
@@ -136,11 +136,11 @@ test("QR rendering prefers a configured QR logo and falls back for older races",
 
 test("new generations produce completely new race IDs and secrets", async () => {
   const draft = createDraft(2);
-  const first = await generateRaceSnapshot({
+  const first = await generateHuntSnapshot({
     draft,
     applicationUrl: "https://example.org/scavanger-hunt-pwa/"
   });
-  const second = await generateRaceSnapshot({
+  const second = await generateHuntSnapshot({
     draft,
     applicationUrl: "https://example.org/scavanger-hunt-pwa/"
   });
@@ -150,7 +150,7 @@ test("new generations produce completely new race IDs and secrets", async () => 
 });
 
 test("START, intermediate, and FINISH payloads identify the race and station", async () => {
-  const snapshot = await generateRaceSnapshot({
+  const snapshot = await generateHuntSnapshot({
     draft: createDraft(2),
     applicationUrl: "https://example.org/scavanger-hunt-pwa/"
   });
@@ -220,7 +220,7 @@ test("deployment base URL rejects insecure non-local hosts", () => {
 });
 
 test("QR preview matrix is generated for every payload", async () => {
-  const snapshot = await generateRaceSnapshot({
+  const snapshot = await generateHuntSnapshot({
     draft: createDraft(2),
     applicationUrl: "https://example.org/"
   });
@@ -232,7 +232,7 @@ test("QR preview matrix is generated for every payload", async () => {
 });
 
 test("QR render plan preserves payload, quiet zone, logo centering, and aspect ratio", async () => {
-  const snapshot = await generateRaceSnapshot({
+  const snapshot = await generateHuntSnapshot({
     draft: createDraft(1),
     applicationUrl: "https://example.org/"
   });
@@ -264,7 +264,7 @@ test("QR encoder reports an explicit error when the selected correction level ca
 });
 
 test("PDF contains one A4 page per generated station", async () => {
-  const snapshot = await generateRaceSnapshot({
+  const snapshot = await generateHuntSnapshot({
     draft: createDraft(20),
     applicationUrl: "https://example.org/"
   });
@@ -288,7 +288,7 @@ test("PDF contains one A4 page per generated station", async () => {
 
 test("generated artifacts become outdated after draft changes", async () => {
   const draft = createDraft(2);
-  const snapshot = await generateRaceSnapshot({
+  const snapshot = await generateHuntSnapshot({
     draft,
     applicationUrl: "https://example.org/"
   });

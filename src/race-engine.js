@@ -3,13 +3,13 @@ import { parseQrPayloadUrl } from "./qr-payload.js";
 import {
   calculateElapsed,
   calculateMaximumDurationExceeded,
-  createRaceSession
+  createHuntSession
 } from "./race-state.js";
 
-export class RaceEngineError extends Error {
+export class HuntEngineError extends Error {
   constructor(code, message) {
     super(message);
-    this.name = "RaceEngineError";
+    this.name = "HuntEngineError";
     this.code = code;
   }
 }
@@ -30,30 +30,30 @@ export async function processStartQr({
 }) {
   const parsed = parseQrPayloadUrl(payload);
   if (!parsed) {
-    throw new RaceEngineError("invalid-start", "Der QR-Code ist ungültig.");
+    throw new HuntEngineError("invalid-start", "Der QR-Code ist ungültig.");
   }
   if (parsed.raceId !== config.raceId) {
-    throw new RaceEngineError("wrong-race", "Dieser QR-Code gehört zu einer anderen Schnitzeljagd.");
+    throw new HuntEngineError("wrong-hunt", "Dieser QR-Code gehört zu einer anderen Schnitzeljagd.");
   }
 
   const station = config.stations.find((item) => item.id === parsed.stationIdentifier);
   if (!station || station.kind !== "start") {
-    throw new RaceEngineError("invalid-start", "Dies ist kein gültiger START-QR-Code.");
+    throw new HuntEngineError("invalid-start", "Dies ist kein gültiger START-QR-Code.");
   }
   if (!await verifyStationSecret(station, parsed.secret, cryptoApi)) {
-    throw new RaceEngineError("invalid-start-secret", "Das START-Geheimnis ist ungültig.");
+    throw new HuntEngineError("invalid-start-secret", "Das START-Geheimnis ist ungültig.");
   }
 
   if (existingSession) {
     if (existingSession.raceId !== config.raceId) {
-      throw new RaceEngineError("wrong-race", "Eine aktive Schnitzeljagd gehört zu einer anderen Race-ID.");
+      throw new HuntEngineError("wrong-hunt", "Eine aktive Schnitzeljagd gehört zu einer anderen Race-ID.");
     }
     return { changed: false, session: existingSession };
   }
 
   return {
     changed: true,
-    session: createRaceSession(config, timestamp)
+    session: createHuntSession(config, timestamp)
   };
 }
 
@@ -64,20 +64,20 @@ export async function processStationQr({
   cryptoApi = globalThis.crypto
 }) {
   if (!session || session.status === "completed") {
-    throw new RaceEngineError("completed", "Die Schnitzeljagd ist bereits abgeschlossen.");
+    throw new HuntEngineError("completed", "Die Schnitzeljagd ist bereits abgeschlossen.");
   }
   if (!Number.isFinite(timestamp)) {
-    throw new RaceEngineError("invalid-time", "Der Stationszeitpunkt ist ungültig.");
+    throw new HuntEngineError("invalid-time", "Der Stationszeitpunkt ist ungültig.");
   }
   if (timestamp < session.startTimestamp) {
-    throw new RaceEngineError(
+    throw new HuntEngineError(
       "invalid-time-before-start",
       "Der Stationszeitpunkt liegt vor dem Start."
     );
   }
   const previousAcceptedTimestamp = session.scans.at(-1)?.timestamp ?? session.startTimestamp;
   if (timestamp < previousAcceptedTimestamp) {
-    throw new RaceEngineError(
+    throw new HuntEngineError(
       "invalid-time",
       "Der Stationszeitpunkt liegt vor dem vorherigen Scan."
     );
@@ -85,20 +85,20 @@ export async function processStationQr({
 
   const parsed = parseQrPayloadUrl(payload);
   if (!parsed) {
-    throw new RaceEngineError("invalid-qr", "Der QR-Code ist ungültig.");
+    throw new HuntEngineError("invalid-qr", "Der QR-Code ist ungültig.");
   }
   if (parsed.raceId !== session.raceId) {
-    throw new RaceEngineError("wrong-race", "Dieser QR-Code gehört zu einer anderen Schnitzeljagd.");
+    throw new HuntEngineError("wrong-hunt", "Dieser QR-Code gehört zu einer anderen Schnitzeljagd.");
   }
 
   const station = session.configuration.stations.find(
     (item) => item.id === parsed.stationIdentifier
   );
   if (!station) {
-    throw new RaceEngineError("unknown-station", "Diese Station ist unbekannt.");
+    throw new HuntEngineError("unknown-station", "Diese Station ist unbekannt.");
   }
   if (!await verifyStationSecret(station, parsed.secret, cryptoApi)) {
-    throw new RaceEngineError("invalid-secret", "Das Stationsgeheimnis ist ungültig.");
+    throw new HuntEngineError("invalid-secret", "Das Stationsgeheimnis ist ungültig.");
   }
 
   if (station.kind === "start") {
@@ -117,7 +117,7 @@ export async function processStationQr({
       (item) => !session.completedStations.includes(item.id)
     );
     if (missing.length > 0) {
-      throw new RaceEngineError(
+      throw new HuntEngineError(
         "finish-before-stations",
         "Das Ziel kann erst nach allen Zwischenstationen erreicht werden."
       );

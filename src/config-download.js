@@ -1,4 +1,4 @@
-export function createRaceConfigJson(config) {
+export function createHuntConfigJson(config) {
   return `${JSON.stringify(config, null, 2)}\n`;
 }
 

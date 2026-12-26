@@ -16,7 +16,7 @@ import {
   removeIntermediateStation,
   resetToPublished,
   saveDraft,
-  setRaceName,
+  setHuntName,
   setIntermediateStationCount,
   validateAdministrationDraft
 } from "../src/admin-config.js";
@@ -174,7 +174,7 @@ test("resetting discards local draft and restores published configuration", () =
 test("race name is persisted with draft", () => {
   const storage = createMemoryStorage();
   const draft = createDraftFromPublished(published);
-  setRaceName(draft, "Neue Schnitzeljagd");
+  setHuntName(draft, "Neue Schnitzeljagd");
   saveDraft(storage, draft, published);
 
   assert.equal(loadDraft(storage).name, "Neue Schnitzeljagd");
@@ -260,10 +260,10 @@ test("new draft from legacy published config has no logo and uses editable defau
 test("administration race-name workflow changes, saves, reloads, and resets", () => {
   const storage = createMemoryStorage();
   const draft = createDraftFromPublished(published);
-  const raceNameInput = { value: published.name };
+  const huntNameInput = { value: published.name };
 
-  raceNameInput.value = "Bearbeitete Schnitzeljagd";
-  setRaceName(draft, raceNameInput.value);
+  huntNameInput.value = "Bearbeitete Schnitzeljagd";
+  setHuntName(draft, huntNameInput.value);
   assert.deepEqual(validateAdministrationDraft(draft), []);
   saveDraft(storage, draft, published);
 

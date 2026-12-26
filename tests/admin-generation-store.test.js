@@ -10,10 +10,10 @@ import {
   saveGeneratedSnapshot,
   validateGeneratedSnapshot
 } from "../src/admin-generation-store.js";
-import { createRaceConfigJson } from "../src/config-download.js";
+import { createHuntConfigJson } from "../src/config-download.js";
 import { createQrPdf } from "../src/pdf-export.js";
 import { createQrPayloadUrl } from "../src/qr-payload.js";
-import { generateRaceSnapshot } from "../src/race-generation.js";
+import { generateHuntSnapshot } from "../src/race-generation.js";
 import { createDraftFingerprint } from "../src/admin-config.js";
 
 function createDraft() {
@@ -178,7 +178,7 @@ function createFakeIndexedDb() {
 }
 
 async function generateSnapshot(draft = createDraft()) {
-  return generateRaceSnapshot({
+  return generateHuntSnapshot({
     draft,
     applicationUrl: "https://example.org/hunt/"
   });
@@ -203,7 +203,7 @@ test("generation snapshot survives reload and restores exact secrets, QR payload
     restored.qrArtifacts.map(({ payload }) => payload),
     generated.qrArtifacts.map(({ payload }) => payload)
   );
-  assert.equal(createRaceConfigJson(restored.config), createRaceConfigJson(generated.config));
+  assert.equal(createHuntConfigJson(restored.config), createHuntConfigJson(generated.config));
   assert.equal(
     await (await createQrPdf(restored)).text(),
     await (await createQrPdf(generated)).text()
@@ -247,10 +247,10 @@ test("snapshot validation checks its version and race, station, commitment, and 
       error.code === "unsupported-version"
   );
 
-  const wrongRace = structuredClone(generated);
-  wrongRace.qrArtifacts[0].payload = wrongRace.qrArtifacts[0].payload
-    .replace(wrongRace.config.raceId, "r_another-race-id");
-  await assert.rejects(validateGeneratedSnapshot(wrongRace), { code: "corrupt" });
+  const wrongHunt = structuredClone(generated);
+  wrongHunt.qrArtifacts[0].payload = wrongHunt.qrArtifacts[0].payload
+    .replace(wrongHunt.config.raceId, "r_another-race-id");
+  await assert.rejects(validateGeneratedSnapshot(wrongHunt), { code: "corrupt" });
 
   const wrongStation = structuredClone(generated);
   wrongStation.secrets[0].stationIdentifier = "start_another-station";
@@ -305,7 +305,7 @@ test("public JSON excludes generated station secrets and administration data has
   const idb = createFakeIndexedDb();
   const snapshot = await generateSnapshot();
   await saveGeneratedSnapshot(snapshot, idb.api);
-  const json = createRaceConfigJson(snapshot.config);
+  const json = createHuntConfigJson(snapshot.config);
 
   for (const { stationSecret } of snapshot.secrets) {
     assert.equal(json.includes(stationSecret), false);

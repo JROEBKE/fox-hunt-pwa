@@ -111,7 +111,7 @@ export function createParticipantViewModel(session, now = Date.now()) {
 
   return {
     view: session.status === "completed" ? "completed" : "running",
-    raceName: session.configuration.name,
+    huntName: session.configuration.name,
     raceId: session.raceId,
     startTimestamp: session.startTimestamp,
     finishTimestamp: session.finishTimestamp,

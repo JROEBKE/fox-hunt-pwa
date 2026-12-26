@@ -1,5 +1,5 @@
-export const MAX_RACE_LOGO_BYTES = 512 * 1024;
-export const RACE_LOGO_MIME_TYPES = Object.freeze([
+export const MAX_HUNT_LOGO_BYTES = 512 * 1024;
+export const HUNT_LOGO_MIME_TYPES = Object.freeze([
   "image/png",
   "image/jpeg",
   "image/webp"
@@ -21,7 +21,7 @@ function hasExpectedSignature(mimeType, bytes) {
     String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
 }
 
-export function validateRaceLogoDataUrl(dataUrl) {
+export function validateHuntLogoDataUrl(dataUrl) {
   if (typeof dataUrl !== "string") {
     return { valid: false, code: "invalid-data" };
   }
@@ -39,7 +39,7 @@ export function validateRaceLogoDataUrl(dataUrl) {
   } catch {
     return { valid: false, code: "invalid-data" };
   }
-  if (binary.length === 0 || binary.length > MAX_RACE_LOGO_BYTES) {
+  if (binary.length === 0 || binary.length > MAX_HUNT_LOGO_BYTES) {
     return {
       valid: false,
       code: binary.length === 0 ? "invalid-data" : "too-large"
@@ -53,18 +53,18 @@ export function validateRaceLogoDataUrl(dataUrl) {
   return { valid: true, code: null };
 }
 
-export function readRaceLogoFile(file) {
-  if (!file || !RACE_LOGO_MIME_TYPES.includes(file.type)) {
+export function readHuntLogoFile(file) {
+  if (!file || !HUNT_LOGO_MIME_TYPES.includes(file.type)) {
     return Promise.reject(new Error("unsupported-type"));
   }
-  if (file.size > MAX_RACE_LOGO_BYTES) {
+  if (file.size > MAX_HUNT_LOGO_BYTES) {
     return Promise.reject(new Error("too-large"));
   }
 
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.addEventListener("load", () => {
-      const result = validateRaceLogoDataUrl(reader.result);
+      const result = validateHuntLogoDataUrl(reader.result);
       if (!result.valid) {
         reject(new Error(result.code));
         return;

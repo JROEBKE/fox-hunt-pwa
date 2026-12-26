@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures.js";
-import { testRace, useTestRaceConfig } from "./race-fixture.js";
+import { testHuntConfig, useTestHuntConfig } from "./race-fixture.js";
 import { readFile } from "node:fs/promises";
 
 async function readStoredGenerationSnapshot(page) {
@@ -33,12 +33,12 @@ async function decodeQrPreview(page, index = 0) {
 }
 
 test("administration edits stations and manages local drafts", async ({ isolatedPage: page }) => {
-  await useTestRaceConfig(page);
+  await useTestHuntConfig(page);
   await page.goto("/admin.html");
 
-  const raceName = page.getByRole("textbox", { name: "Name der Schnitzeljagd" });
-  await expect(raceName).toHaveValue(testRace.name);
-  await raceName.fill("Meine Test-Schnitzeljagd");
+  const huntName = page.getByRole("textbox", { name: "Name der Fuchsjagd" });
+  await expect(huntName).toHaveValue(testHuntConfig.name);
+  await huntName.fill("Meine Test-Schnitzeljagd");
   await page.getByRole("button", { name: "Station hinzufügen" }).click();
   await expect(page.locator("#station-name-2")).toHaveValue("Station 3");
   await page.getByRole("button", { name: "Diese Station entfernen" }).first().click();
@@ -50,26 +50,26 @@ test("administration edits stations and manages local drafts", async ({ isolated
   await expect(page.locator("#save-status")).toHaveText("Entwurf gespeichert");
 
   await page.reload();
-  await expect(raceName).toHaveValue("Meine Test-Schnitzeljagd");
+  await expect(huntName).toHaveValue("Meine Test-Schnitzeljagd");
   await expect(page.locator("#station-name-0")).toHaveValue("Museum");
 
-  await raceName.fill("Nicht gespeicherter Name");
+  await huntName.fill("Nicht gespeicherter Name");
   page.once("dialog", async (dialog) => {
     expect(dialog.type()).toBe("confirm");
     await dialog.accept();
   });
   await page.getByRole("button", { name: "Entwurf laden" }).click();
-  await expect(raceName).toHaveValue("Meine Test-Schnitzeljagd");
+  await expect(huntName).toHaveValue("Meine Test-Schnitzeljagd");
   await expect(page.locator("#station-name-0")).toHaveValue("Museum");
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Änderungen verwerfen" }).click();
-  await expect(raceName).toHaveValue(testRace.name);
+  await expect(huntName).toHaveValue(testHuntConfig.name);
   await expect(page.locator("#station-name-0")).toHaveValue("Station 1");
 });
 
 test("administration saves, restores, and discards welcome text and a validated logo", async ({ isolatedPage: page }) => {
-  await useTestRaceConfig(page);
+  await useTestHuntConfig(page);
   await page.goto("/admin.html");
 
   const welcomeText = page.getByRole("textbox", { name: "Begrüßungstext" });
@@ -113,21 +113,25 @@ test("Fuchsjagd example enables the bundled logo on the welcome page and QR code
     new URL("../race.config.json", import.meta.url),
     "utf8"
   ));
-  await useTestRaceConfig(page, () => config);
+  await useTestHuntConfig(page, () => config);
   await page.goto("/admin.html");
 
   await expect(page.locator("#race-logo-preview-container")).toBeVisible();
-  await expect(page.locator("#qr-race-logo-preview-container")).toBeHidden();
+  await expect(page.locator("#qr-race-logo-preview-container")).toBeVisible();
   await expect(page.locator("#participant-logo-enabled")).toBeChecked();
   await expect(page.locator("#qr-logo-enabled")).toBeEnabled();
   await expect(page.locator("#qr-logo-enabled")).toBeChecked();
 
-  await page.getByRole("button", { name: "Schnitzeljagd generieren" }).click();
+  await page.getByRole("button", { name: "Fuchsjagd generieren" }).click();
   const generation = await readStoredGenerationSnapshot(page);
+  const qrLogoBytes = await readFile(
+    new URL("../assets/fuchsjagd/qr-logo.png", import.meta.url)
+  );
   expect(generation.sourceDraft.participantLogoEnabled).toBe(true);
   expect(generation.sourceDraft.qrLogoEnabled).toBe(true);
   expect(generation.config.logoDataUrl).toBe(config.logoDataUrl);
-  expect(generation.config.qrLogoDataUrl).toBeUndefined();
+  expect(generation.config.qrLogoDataUrl)
+    .toBe(`data:image/png;base64,${qrLogoBytes.toString("base64")}`);
   for (let index = 0; index < generation.qrArtifacts.length; index += 1) {
     expect(await decodeQrPreview(page, index)).toBe(generation.qrArtifacts[index].payload);
   }
@@ -148,16 +152,16 @@ test("Fuchsjagd example enables the bundled logo on the welcome page and QR code
 });
 
 test("administration detects a published configuration conflict and offers both choices", async ({ isolatedPage: page }) => {
-  let published = structuredClone(testRace);
-  await useTestRaceConfig(page, () => published);
+  let published = structuredClone(testHuntConfig);
+  await useTestHuntConfig(page, () => published);
   await page.goto("/admin.html");
 
-  await page.getByRole("textbox", { name: "Name der Schnitzeljagd" }).fill("Gespeicherter Entwurf");
+  await page.getByRole("textbox", { name: "Name der Fuchsjagd" }).fill("Gespeicherter Entwurf");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await expect(page.locator("#save-status")).toHaveText("Entwurf gespeichert");
 
   published = {
-    ...structuredClone(testRace),
+    ...structuredClone(testHuntConfig),
     raceId: "browser-race-0002",
     name: "Neu veröffentlichte Schnitzeljagd"
   };
@@ -175,10 +179,11 @@ test("administration detects a published configuration conflict and offers both 
 });
 
 test("race generation renders QR previews and downloads matching JSON and PDF", async ({ isolatedPage: page }) => {
-  await useTestRaceConfig(page);
+  await useTestHuntConfig(page);
   await page.goto("/admin.html");
-  await expect(page.locator("#qr-logo-enabled")).toBeDisabled();
-  await expect(page.locator("#qr-logo-enabled")).not.toBeChecked();
+  await expect(page.locator("#qr-logo-enabled")).toBeEnabled();
+  await expect(page.locator("#qr-logo-enabled")).toBeChecked();
+  await page.locator("#qr-logo-enabled").uncheck();
   await page.getByRole("textbox", { name: "Begrüßungstext" })
     .fill("Willkommen zur generierten Testjagd!");
   await page.locator("#race-logo").setInputFiles({
@@ -187,7 +192,7 @@ test("race generation renders QR previews and downloads matching JSON and PDF", 
     buffer: await readFile(new URL("../assets/fuchsjagd/logo.png", import.meta.url))
   });
   await expect(page.locator("#race-logo-preview-container")).toBeVisible();
-  await page.getByRole("button", { name: "Schnitzeljagd generieren" }).click();
+  await page.getByRole("button", { name: "Fuchsjagd generieren" }).click();
 
   await expect(page.locator("#saved-generation-status")).toHaveText("Generierte Schnitzeljagd gespeichert");
   await expect(page.locator("#generation-status")).toContainText("noch nicht veröffentlicht");
@@ -200,7 +205,7 @@ test("race generation renders QR previews and downloads matching JSON and PDF", 
   expect(jsonDownload.suggestedFilename()).toBe("race.config.json");
   const jsonText = await (await import("node:fs/promises")).readFile(await jsonDownload.path(), "utf8");
   const generatedConfig = JSON.parse(jsonText);
-  expect(generatedConfig.raceId).not.toBe(testRace.raceId);
+  expect(generatedConfig.raceId).not.toBe(testHuntConfig.raceId);
   expect(generatedConfig.stations).toHaveLength(4);
   expect(generatedConfig.welcomeText).toBe("Willkommen zur generierten Testjagd!");
   expect(generatedConfig.logoDataUrl).toMatch(/^data:image\/png;base64,/);
@@ -230,14 +235,14 @@ test("race generation renders QR previews and downloads matching JSON and PDF", 
   const pdfBytes = await (await import("node:fs/promises")).readFile(await pdfDownload.path());
   expect(pdfBytes.toString("utf8", 0, 8)).toBe("%PDF-1.4");
   expect(pdfBytes.toString("utf8")).toContain("/Count 4");
-  expect(pdfBytes.toString("utf8")).toContain(generatedConfig.raceId);
+  expect(pdfBytes.toString("utf8")).not.toContain(generatedConfig.raceId);
 
   await page.reload();
   await expect(page.locator("#saved-generation-status")).toHaveText("Gespeicherte Schnitzeljagd verfügbar");
   expect(await readStoredGenerationSnapshot(page)).toEqual(generatedSnapshot);
-  await expect(page.getByRole("button", { name: "Gespeicherte Schnitzeljagd laden" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Gespeicherte Fuchsjagd laden" })).toBeVisible();
   await expect(page.locator("#generation-actions")).toBeHidden();
-  await page.getByRole("button", { name: "Gespeicherte Schnitzeljagd laden" }).click();
+  await page.getByRole("button", { name: "Gespeicherte Fuchsjagd laden" }).click();
   await expect(page.locator("#qr-previews canvas")).toHaveCount(4);
   await expect(page.locator("#generation-actions")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Begrüßungstext" }))
@@ -261,17 +266,17 @@ test("race generation renders QR previews and downloads matching JSON and PDF", 
   await page.locator("#station-name-0").fill("Bearbeitete Station");
   await expect(page.locator("#generation-actions")).toBeHidden();
   await expect(page.locator("#qr-previews canvas")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Gespeicherte Schnitzeljagd laden" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Gespeicherte Fuchsjagd laden" })).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Gespeicherte Schnitzeljagd laden" }).click();
+  await page.getByRole("button", { name: "Gespeicherte Fuchsjagd laden" }).click();
   await expect(page.locator("#station-name-0")).toHaveValue("Station 1");
   await expect(page.locator("#qr-previews canvas")).toHaveCount(4);
 
-  await page.getByRole("button", { name: "Schnitzeljagd generieren" }).click();
-  await expect(page.getByRole("dialog", { name: "Gespeicherte Schnitzeljagd ersetzen?" })).toBeVisible();
+  await page.getByRole("button", { name: "Fuchsjagd generieren" }).click();
+  await expect(page.getByRole("dialog", { name: "Gespeicherte Fuchsjagd ersetzen?" })).toBeVisible();
   await page.getByRole("button", { name: "Abbrechen" }).click();
   await expect(page.locator("#saved-generation-status")).toHaveText("Gespeicherte Schnitzeljagd verfügbar");
-  await page.getByRole("button", { name: "Schnitzeljagd generieren" }).click();
+  await page.getByRole("button", { name: "Fuchsjagd generieren" }).click();
   await page.getByRole("button", { name: "Neu generieren" }).click();
   await expect(page.locator("#saved-generation-status")).toHaveText("Generierte Schnitzeljagd gespeichert");
 
@@ -287,9 +292,10 @@ test("race generation renders QR previews and downloads matching JSON and PDF", 
 });
 
 test("QR logo setting persists, decodes, embeds in PDF, and restores exactly", async ({ isolatedPage: page }) => {
-  await useTestRaceConfig(page);
+  await useTestHuntConfig(page);
   await page.goto("/admin.html");
-  await expect(page.locator("#qr-logo-enabled")).toBeDisabled();
+  await expect(page.locator("#qr-logo-enabled")).toBeEnabled();
+  await expect(page.locator("#qr-logo-enabled")).toBeChecked();
   await page.locator("#race-logo").setInputFiles({
     name: "logo.png",
     mimeType: "image/png",
@@ -305,14 +311,15 @@ test("QR logo setting persists, decodes, embeds in PDF, and restores exactly", a
     name: "Logo in QR-Codes anzeigen"
   });
   await expect(qrLogoSetting).toBeEnabled();
-  await expect(qrLogoSetting).not.toBeChecked();
+  await expect(qrLogoSetting).toBeChecked();
+  await qrLogoSetting.uncheck();
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await expect(page.locator("#save-status")).toHaveText("Entwurf gespeichert");
   await page.reload();
   await expect(qrLogoSetting).not.toBeChecked();
   await expect(page.locator("#qr-race-logo-preview-container")).toBeVisible();
 
-  await page.getByRole("button", { name: "Schnitzeljagd generieren" }).click();
+  await page.getByRole("button", { name: "Fuchsjagd generieren" }).click();
   await expect(page.locator("#qr-previews canvas")).toHaveCount(4);
   const standardGeneration = await readStoredGenerationSnapshot(page);
   const standardImages = await page.locator("#qr-previews canvas").evaluateAll((canvases) =>
@@ -376,7 +383,7 @@ test("QR logo setting persists, decodes, embeds in PDF, and restores exactly", a
 
   await page.reload();
   await expect(qrLogoSetting).toBeChecked();
-  await page.getByRole("button", { name: "Gespeicherte Schnitzeljagd laden" }).click();
+  await page.getByRole("button", { name: "Gespeicherte Fuchsjagd laden" }).click();
   await expect(page.locator("#qr-previews canvas")).toHaveCount(4);
   const restoredImages = await page.locator("#qr-previews canvas").evaluateAll((canvases) =>
     canvases.map((canvas) => canvas.toDataURL())
@@ -398,7 +405,7 @@ test("QR logo setting persists, decodes, embeds in PDF, and restores exactly", a
 });
 
 test("administration maximum duration persists through generation and participant countdown", async ({ isolatedPage: page }) => {
-  await useTestRaceConfig(page);
+  await useTestHuntConfig(page);
   await page.goto("/admin.html");
 
   const duration = page.getByRole("spinbutton", { name: "Maximale Dauer in Minuten" });
@@ -409,7 +416,7 @@ test("administration maximum duration persists through generation and participan
   await page.reload();
   await expect(duration).toHaveValue("15");
 
-  await page.getByRole("button", { name: "Schnitzeljagd generieren" }).click();
+  await page.getByRole("button", { name: "Fuchsjagd generieren" }).click();
   await expect(page.locator("#saved-generation-status")).toHaveText("Generierte Schnitzeljagd gespeichert");
 
   const jsonDownloadPromise = page.waitForEvent("download");
@@ -421,7 +428,7 @@ test("administration maximum duration persists through generation and participan
   expect(generatedConfig.maxDurationMinutes).toBe(15);
   const generated = await readStoredGenerationSnapshot(page);
 
-  await useTestRaceConfig(page, () => generatedConfig);
+  await useTestHuntConfig(page, () => generatedConfig);
   await page.clock.install({ time: new Date("2025-04-01T10:00:00.000Z") });
   const startArtifact = generated.qrArtifacts.find(
     (artifact) => artifact.station.kind === "start"
@@ -443,8 +450,8 @@ test("administration maximum duration persists through generation and participan
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await expect(page.locator("#save-status")).toHaveText("Entwurf gespeichert");
 
-  await page.getByRole("button", { name: "Schnitzeljagd generieren" }).click();
-  await expect(page.getByRole("dialog", { name: "Gespeicherte Schnitzeljagd ersetzen?" }))
+  await page.getByRole("button", { name: "Fuchsjagd generieren" }).click();
+  await expect(page.getByRole("dialog", { name: "Gespeicherte Fuchsjagd ersetzen?" }))
     .toBeVisible();
   await page.getByRole("button", { name: "Neu generieren" }).click();
   await expect(page.locator("#saved-generation-status")).toHaveText("Generierte Schnitzeljagd gespeichert");
@@ -458,7 +465,7 @@ test("administration maximum duration persists through generation and participan
   expect(clearedConfig.maxDurationMinutes).toBe(null);
   const cleared = await readStoredGenerationSnapshot(page);
 
-  await useTestRaceConfig(page, () => clearedConfig);
+  await useTestHuntConfig(page, () => clearedConfig);
   const clearedStart = cleared.qrArtifacts.find(
     (artifact) => artifact.station.kind === "start"
   );

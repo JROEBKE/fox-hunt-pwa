@@ -34,7 +34,7 @@ export async function createResultPngBlob(session, documentApi = globalThis.docu
   context.fillRect(0, 0, canvas.width, 220);
   context.fillStyle = "#ffffff";
   context.font = "700 48px system-ui, sans-serif";
-  drawWrappedText(context, model.raceName, 64, 82, CANVAS_WIDTH - 128, 58, 2);
+  drawWrappedText(context, model.huntName, 64, 82, CANVAS_WIDTH - 128, 58, 2);
   context.font = "600 30px system-ui, sans-serif";
   context.fillText(strings.exportFinishedStatus, 64, 158);
   context.font = "24px system-ui, sans-serif";

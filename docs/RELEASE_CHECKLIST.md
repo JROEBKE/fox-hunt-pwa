@@ -34,7 +34,9 @@ Manual-device items must include device, OS, browser version, and test date befo
 | Privacy/imprint navigation, noindex metadata, robots, and no sitemap | Passed | Unit tests inspect all HTML routes, links, robots.txt, and absent sitemap. |
 | Administration draft conflict behavior | Passed | Existing draft and published-baseline tests pass. |
 | Administration maximum-duration save/reload/generation/countdown/clear | Passed | Playwright browser test sets 15 minutes, reloads the draft, verifies generated JSON, verifies the participant countdown, clears the duration, verifies generated `null`, and verifies countdown removal. |
-| Participant and distinct QR logo configuration | Passed | Focused Playwright tests verify the example enables `assets/fuchsjagd/logo.png` on the welcome page and in QR codes, while custom QR-logo persistence/decoding/PDF coverage remains in the browser suite. Printed QR readability remains untested. |
+| Participant and distinct QR logo configuration | Passed | Playwright verifies the welcome-page logo and bundled `assets/fuchsjagd/qr-logo.png` QR default, persistence, QR decoding, PDF inclusion, and restoration. Printed QR readability remains untested. |
+| Participant completion celebration and completed actions | Passed | Playwright verifies one confetti celebration on successful completion only, centered `Ergebnis speichern`/`Neustart` buttons, and no celebration replay after reload. Reduced-motion and screen-reader behavior remain a manual accessibility check. |
+| Mobile legal-link footer visibility | Passed | Playwright verifies the legal footer stays pinned to the bottom at a 375px viewport. Physical-device safe-area behavior remains untested. |
 | Fuchsjagd welcome graphics and offline assets | Passed | Focused Playwright checks rendered the embedded default logo, verified the optional logo-off behavior, confirmed the illustration is absent from the welcome page, and fetched every remaining bundled graphic from the app-shell cache offline. |
 | Legacy draft remains clean without optional branding | Passed | Unit regression test confirms default empty welcome text/no logo does not mark a legacy published configuration as changed. |
 | Generated race survives administration reload and restores exact artifacts | Passed | Playwright generated a race, reloaded admin, restored the same snapshot, and compared the exact public JSON and PDF output. IDs, station secrets, and QR payloads are read from the separate generated-snapshot store. |
@@ -46,8 +48,8 @@ Manual-device items must include device, OS, browser version, and test date befo
 
 | Check | Status | Evidence / remaining action |
 | --- | --- | --- |
-| Complete unit suite | Passed | `npm test`: 113 unit tests passed on 2026-12-26 with Node.js v26.15.1. Rerun after future code changes. |
-| Playwright browser functional suite | Passed (previous run) | Complete suite: 14 browser tests passed on 2026-12-26 with Playwright 1.66.1 / Chromium 161.0.8219.4 before the latest logo-default change. Current focused run: 4 targeted default-logo, logo-visibility, QR-decoding, and offline-asset browser tests passed. |
+| Complete unit suite | Passed | `npm test`: 115 unit tests passed on 2026-12-26 with Node.js v26.15.1. Rerun after future code changes. |
+| Playwright browser functional suite | Passed | `npm run test:browser`: all 15 browser tests passed on 2026-12-26 with Playwright 1.66.1 / Chromium 161.0.8219.4. |
 | Generated-race persistence unit coverage | Passed | Tests cover exact snapshot restoration, public-config/schema and cryptographic/QR consistency, unsupported/corrupt data, IDB unavailability/read/open/transaction/quota errors, atomic replacement, previous-snapshot preservation, and database isolation. |
 | JavaScript syntax | Passed | All project JavaScript files outside `node_modules` checked with `node --check`; repeat after future code changes. |
 | Service worker runtime-module precache coverage | Passed | Test walks participant/admin static and dynamic import graphs against the worker cache list. |

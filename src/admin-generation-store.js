@@ -4,7 +4,7 @@ import {
 } from "./admin-config.js";
 import { sha256Hex } from "./crypto-identifiers.js";
 import { parseQrPayloadUrl } from "./qr-payload.js";
-import { validateRaceConfig } from "./race-config.js";
+import { validateHuntConfig } from "./race-config.js";
 import { GENERATED_SNAPSHOT_VERSION } from "./race-generation.js";
 import { createQrMatrix } from "./qr-renderer.js";
 
@@ -79,7 +79,7 @@ export async function validateGeneratedSnapshot(
       )
   );
 
-  const configValidation = validateRaceConfig(snapshot.config);
+  const configValidation = validateHuntConfig(snapshot.config);
   assertSnapshot(configValidation.valid && snapshot.config.isSample === false);
   assertSnapshot(/^r_[A-Za-z0-9_-]{22,}$/.test(snapshot.config.raceId));
 

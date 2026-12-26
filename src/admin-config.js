@@ -1,4 +1,4 @@
-import { validateRaceLogoDataUrl } from "./race-logo.js";
+import { validateHuntLogoDataUrl } from "./race-logo.js";
 
 export const DRAFT_STORAGE_KEY = "schnitzeljagd.admin.draft.v1";
 export const DRAFT_STORAGE_VERSION = 1;
@@ -15,7 +15,7 @@ export function deepClone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-export function setRaceName(draft, name) {
+export function setHuntName(draft, name) {
   draft.name = name;
   return draft;
 }
@@ -155,7 +155,7 @@ export function validateAdministrationDraft(draft) {
     errors.push("Der Begrüßungstext muss höchstens 250 Zeichen lang sein.");
   }
   if (draft.logoDataUrl !== undefined && draft.logoDataUrl !== null) {
-    const logoValidation = validateRaceLogoDataUrl(draft.logoDataUrl);
+    const logoValidation = validateHuntLogoDataUrl(draft.logoDataUrl);
     if (!logoValidation.valid) {
       errors.push(logoValidation.code === "too-large"
         ? "Das Logo darf höchstens 512 KiB groß sein."
@@ -163,7 +163,7 @@ export function validateAdministrationDraft(draft) {
     }
   }
   if (draft.qrLogoDataUrl !== undefined && draft.qrLogoDataUrl !== null) {
-    const logoValidation = validateRaceLogoDataUrl(draft.qrLogoDataUrl);
+    const logoValidation = validateHuntLogoDataUrl(draft.qrLogoDataUrl);
     if (!logoValidation.valid) {
       errors.push(logoValidation.code === "too-large"
         ? "Das QR-Code-Logo darf höchstens 512 KiB groß sein."

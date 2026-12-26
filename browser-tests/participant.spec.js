@@ -1,22 +1,23 @@
 import { createCleanContext, test, expect } from "./fixtures.js";
 import {
   createTestQrUrl,
-  injectTestRaceConfig,
-  testRace,
+  injectTestHuntConfig,
+  testHuntConfig,
   testSecrets,
-  useTestRaceConfig
+  useTestHuntConfig
 } from "./race-fixture.js";
 import { readFile } from "node:fs/promises";
 
 function station(kind, number = undefined) {
-  return testRace.stations.find((item) =>
+  return testHuntConfig.stations.find((item) =>
     item.kind === kind && (number === undefined || item.number === number)
   );
 }
 
 test("participant starts, advances, completes, restores, exports, and resets", async ({ offlinePage: page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.clock.install({ time: new Date("2025-03-01T10:00:00.000Z") });
-  await injectTestRaceConfig(page);
+  await injectTestHuntConfig(page);
   await page.goto(createTestQrUrl(page, station("start"), testSecrets.start));
 
   const notification = page.locator("#notification");
@@ -70,8 +71,19 @@ test("participant starts, advances, completes, restores, exports, and resets", a
   await expect(page.locator("#completed-view")).toBeVisible();
   await expect(page.locator("#final-count")).toHaveText("3/3 Stationen abgeschlossen");
   await expect(page.locator("#final-duration")).not.toBeEmpty();
+  await expect(page.locator("#completion-confetti")).toBeVisible();
+  await expect(page.locator("#completion-confetti .confetti-piece")).toHaveCount(48);
   await expect(page.locator("#scan-history-details")).not.toHaveAttribute("open", "");
   await expect(page.locator("#station-overview-details")).not.toHaveAttribute("open", "");
+  for (const button of [
+    page.getByRole("button", { name: "Ergebnis speichern" }),
+    page.getByRole("button", { name: "Neustart" })
+  ]) {
+    const bounds = await button.boundingBox();
+    expect(Math.abs(bounds.x + bounds.width / 2 - 187.5)).toBeLessThan(1);
+  }
+  const footerBounds = await page.locator(".site-footer").boundingBox();
+  expect(footerBounds.y + footerBounds.height).toBe(812);
 
   await page.evaluate(() => {
     Object.defineProperty(navigator, "share", {
@@ -83,10 +95,11 @@ test("participant starts, advances, completes, restores, exports, and resets", a
   await expect(page.locator("#notification")).toHaveText(
     "Teilen wird von diesem Browser nicht unterstützt. Du kannst dein Ergebnis als PNG herunterladen."
   );
-  await expect(page.getByRole("button", { name: "Ergebnis als PNG herunterladen" }))
+  await expect(page.getByRole("button", { name: "Ergebnis speichern" }))
     .toBeVisible();
 
   await page.reload();
+  await expect(page.locator("#completion-confetti")).toBeHidden();
   await expect(page.locator("#completed-view")).toBeVisible();
   await expect(page.locator("#notification")).toBeHidden();
   await expect(page.locator("#final-count")).toHaveText("3/3 Stationen abgeschlossen");
@@ -99,7 +112,7 @@ test("participant starts, advances, completes, restores, exports, and resets", a
   await expect(page.locator("#scan-history-details")).not.toHaveAttribute("open", "");
 
   const pngDownloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Ergebnis als PNG herunterladen" }).click();
+  await page.getByRole("button", { name: "Ergebnis speichern" }).click();
   const pngDownload = await pngDownloadPromise;
   expect(pngDownload.suggestedFilename()).toMatch(/\.png$/);
   const pngBytes = await readFile(await pngDownload.path());
@@ -122,11 +135,11 @@ test("participant starts, advances, completes, restores, exports, and resets", a
 test("participant displays configured German welcome text and embedded logo", async ({ isolatedPage: page }) => {
   const logo = await readFile(new URL("../assets/fuchsjagd/logo.png", import.meta.url));
   const config = {
-    ...testRace,
+    ...testHuntConfig,
     welcomeText: "Willkommen zu unserer Schnitzeljagd!",
     logoDataUrl: `data:image/png;base64,${logo.toString("base64")}`
   };
-  await useTestRaceConfig(page, () => config);
+  await useTestHuntConfig(page, () => config);
   await page.goto("/index.html");
 
   await expect(page.locator("#welcome-text"))
@@ -134,6 +147,9 @@ test("participant displays configured German welcome text and embedded logo", as
   await expect(page.locator("#race-logo"))
     .toHaveAttribute("alt", "Logo der Schnitzeljagd");
   await expect(page.locator("#race-logo-container")).toBeVisible();
+  expect(await page.locator("#race-logo-container").evaluate((element) =>
+    getComputedStyle(element).width
+  )).toBe("150.391px");
   await expect.poll(() => page.locator("#race-logo").evaluate((image) =>
     image.complete && image.naturalWidth > 0
   )).toBe(true);
@@ -141,11 +157,11 @@ test("participant displays configured German welcome text and embedded logo", as
 
 test("participant can hide the optional welcome-page logo", async ({ isolatedPage: page }) => {
   const config = {
-    ...testRace,
+    ...testHuntConfig,
     logoDataUrl: "data:image/png;base64,iVBORw0KGgo=",
     participantLogoEnabled: false
   };
-  await useTestRaceConfig(page, () => config);
+  await useTestHuntConfig(page, () => config);
   await page.goto("/index.html");
 
   await expect(page.locator("#race-logo-container")).toBeHidden();
@@ -158,14 +174,14 @@ test("Fuchsjagd graphics render without distortion and are available offline", a
     new URL("../race.config.json", import.meta.url),
     "utf8"
   ));
-  await useTestRaceConfig(page, () => config);
+  await useTestHuntConfig(page, () => config);
   await page.goto("/index.html");
 
-  const raceLogo = page.locator("#race-logo");
-  await expect.poll(() => raceLogo.evaluate((image) =>
+  const huntLogo = page.locator("#race-logo");
+  await expect.poll(() => huntLogo.evaluate((image) =>
     image.complete && image.naturalWidth > 0
   )).toBe(true);
-  const logoDimensions = await raceLogo.evaluate((image) => ({
+  const logoDimensions = await huntLogo.evaluate((image) => ({
     width: image.naturalWidth,
     height: image.naturalHeight
   }));
@@ -201,7 +217,7 @@ test("Fuchsjagd graphics render without distortion and are available offline", a
 
 test("participant action slot stays aligned without horizontal overflow across target widths", async ({ isolatedPage: page }) => {
   await page.clock.install({ time: new Date("2025-03-03T10:00:00.000Z") });
-  await injectTestRaceConfig(page);
+  await injectTestHuntConfig(page);
   await page.goto("/index.html");
 
   const widths = [320, 375, 390, 430, 768];
@@ -242,8 +258,8 @@ test("participant action slot stays aligned without horizontal overflow across t
 
 test("maximum-duration countdown shows a single overrun notification and does not replay after reload", async ({ offlinePage: page }) => {
   await page.clock.install({ time: new Date("2025-03-04T10:00:00.000Z") });
-  const limitedRace = { ...testRace, maxDurationMinutes: 1 };
-  await injectTestRaceConfig(page, limitedRace);
+  const limitedHunt = { ...testHuntConfig, maxDurationMinutes: 1 };
+  await injectTestHuntConfig(page, limitedHunt);
   await page.goto(createTestQrUrl(page, station("start"), testSecrets.start));
   const countdown = page.locator("#time-limit-countdown");
   await expect(countdown).toBeVisible();
@@ -313,7 +329,7 @@ test("active participant session continues and completes offline after the shell
       transaction.onerror = () => reject(transaction.error);
     });
     database.close();
-  }, { config: testRace, timestamp: startTimestamp });
+  }, { config: testHuntConfig, timestamp: startTimestamp });
   await page.reload();
   await expect(page.locator("#running-view")).toBeVisible();
   await expect(page.locator("#completed-count")).toHaveText("0/3 Stationen abgeschlossen");
@@ -329,7 +345,7 @@ test("active participant session continues and completes offline after the shell
   await expect(page.locator("#final-count")).toHaveText("3/3 Stationen abgeschlossen");
 
   const pngDownloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Ergebnis als PNG herunterladen" }).click();
+  await page.getByRole("button", { name: "Ergebnis speichern" }).click();
   const pngDownload = await pngDownloadPromise;
   expect(pngDownload.suggestedFilename()).toMatch(/\.png$/);
   const pngBytes = await readFile(await pngDownload.path());
@@ -352,7 +368,7 @@ test("active participant session continues and completes offline after the shell
 });
 
 test("participant and legal HTML routes expose noindex and accessible privacy/imprint links", async ({ isolatedPage: page }) => {
-  await useTestRaceConfig(page);
+  await useTestHuntConfig(page);
   for (const route of ["/index.html", "/admin.html", "/privacy.html", "/imprint.html"]) {
     await page.goto(route);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,nofollow");
