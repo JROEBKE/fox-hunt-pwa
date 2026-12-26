@@ -1,6 +1,6 @@
-# Schnitzeljagd PWA
+# fox hunt PWA
 
-**Status: Phase 5 automated browser functional testing.**
+**Status: Ready for PoC**
 
 A privacy-first, static, open-source QR fox hunt PWA for invited participants. User-facing content is German; technical documentation and source code are English.
 
