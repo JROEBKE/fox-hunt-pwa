@@ -1,4 +1,7 @@
-import { createQrMatrix } from "./qr-renderer.js";
+import {
+  createPdfLogoImage,
+  createQrRenderPlan
+} from "./qr-renderer.js";
 
 function pdfText(value) {
   const replacements = {
@@ -29,11 +32,16 @@ function pdfObject(objectNumber, content) {
   return `${objectNumber} 0 obj\n${content}\nendobj\n`;
 }
 
-export function createQrPdf(snapshot) {
+export async function createQrPdf(snapshot) {
   if (!snapshot?.config?.stations || !snapshot?.qrArtifacts) {
     throw new TypeError("Keine generierte Schnitzeljagd vorhanden.");
   }
 
+  const includeLogo = snapshot.sourceDraft?.qrLogoEnabled === true;
+  const logoDataUrl = includeLogo ? snapshot.sourceDraft.logoDataUrl : null;
+  const logoImage = includeLogo
+    ? await createPdfLogoImage(logoDataUrl)
+    : null;
   const objects = [];
   objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
   objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
@@ -47,6 +55,10 @@ export function createQrPdf(snapshot) {
     contentObjectNumbers.push(nextObjectNumber + 1);
     nextObjectNumber += 2;
   });
+  const logoObjectNumber = logoImage ? nextObjectNumber : null;
+  if (logoImage) {
+    nextObjectNumber += 1;
+  }
 
   objects[2] =
     `<< /Type /Pages /Kids [${pageObjectNumbers.map((number) => `${number} 0 R`).join(" ")}] /Count ${pageObjectNumbers.length} >>`;
@@ -54,23 +66,40 @@ export function createQrPdf(snapshot) {
   snapshot.qrArtifacts.forEach((artifact, index) => {
     const pageObjectNumber = pageObjectNumbers[index];
     const contentObjectNumber = contentObjectNumbers[index];
-    const matrix = createQrMatrix(artifact.payload);
     const qrSize = 360;
-    const moduleSize = qrSize / (matrix.length + 8);
     const originX = 117.5;
     const originY = 300;
+    const plan = createQrRenderPlan(
+      artifact.payload,
+      qrSize,
+      { logoDataUrl, includeLogo },
+      logoImage && { width: logoImage.width, height: logoImage.height }
+    );
     const rectangles = [];
 
-    for (let row = 0; row < matrix.length; row += 1) {
-      for (let column = 0; column < matrix[row].length; column += 1) {
-        if (matrix[row][column]) {
-          const x = originX + (column + 4) * moduleSize;
-          const y = originY + (matrix.length - row - 1 + 4) * moduleSize;
+    for (let row = 0; row < plan.matrix.length; row += 1) {
+      for (let column = 0; column < plan.matrix[row].length; column += 1) {
+        if (plan.matrix[row][column]) {
+          const x = originX + (column + plan.quietZone) * plan.moduleSize;
+          const y = originY +
+            (plan.matrix.length - row - 1 + plan.quietZone) * plan.moduleSize;
           rectangles.push(
-            `${x.toFixed(2)} ${y.toFixed(2)} ${moduleSize.toFixed(2)} ${moduleSize.toFixed(2)} re f`
+            `${x.toFixed(2)} ${y.toFixed(2)} ${plan.moduleSize.toFixed(2)} ${plan.moduleSize.toFixed(2)} re f`
           );
         }
       }
+    }
+
+    let logoCommands = "";
+    if (plan.logoPlacement) {
+      const placement = plan.logoPlacement;
+      const boxX = originX + placement.x;
+      const boxY = originY + qrSize - placement.y - placement.height;
+      const imageX = originX + placement.imageX;
+      const imageY = originY + qrSize - placement.imageY - placement.imageHeight;
+      logoCommands =
+        `1 g\n${boxX.toFixed(2)} ${boxY.toFixed(2)} ${placement.width.toFixed(2)} ${placement.height.toFixed(2)} re f\n` +
+        `q\n${placement.imageWidth.toFixed(2)} 0 0 ${placement.imageHeight.toFixed(2)} ${imageX.toFixed(2)} ${imageY.toFixed(2)} cm\n/Logo Do\nQ\n0 g\n`;
     }
 
     const title = `${snapshot.config.name} – ${artifact.station.name}`;
@@ -95,14 +124,25 @@ export function createQrPdf(snapshot) {
       "ET\n" +
       "0 g\n" +
       rectangles.join("\n") +
+      "\n" +
+      logoCommands +
       "\nQ";
     const streamBytes = new TextEncoder().encode(stream);
 
     objects[pageObjectNumber] =
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentObjectNumber} 0 R >>`;
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >>${logoObjectNumber ? ` /XObject << /Logo ${logoObjectNumber} 0 R >>` : ""} >> /Contents ${contentObjectNumber} 0 R >>`;
     objects[contentObjectNumber] =
       `<< /Length ${streamBytes.length} >>\nstream\n${stream}\nendstream`;
   });
+
+  if (logoImage) {
+    let hex = "";
+    for (const byte of logoImage.bytes) {
+      hex += byte.toString(16).padStart(2, "0");
+    }
+    objects[logoObjectNumber] =
+      `<< /Type /XObject /Subtype /Image /Width ${logoImage.width} /Height ${logoImage.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length ${hex.length + 1} >>\nstream\n${hex}>\nendstream`;
+  }
 
   let pdf = "%PDF-1.4\n";
   const offsets = [0];
@@ -124,8 +164,8 @@ export function createQrPdf(snapshot) {
   return new Blob([pdf], { type: "application/pdf" });
 }
 
-export function downloadQrPdf(snapshot) {
-  const blob = createQrPdf(snapshot);
+export async function downloadQrPdf(snapshot) {
+  const blob = await createQrPdf(snapshot);
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

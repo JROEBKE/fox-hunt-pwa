@@ -22,6 +22,16 @@ async function readStoredGenerationSnapshot(page) {
   });
 }
 
+async function decodeQrPreview(page, index = 0) {
+  return page.evaluate(async (canvasIndex) => {
+    await import("./vendor/jsQR.js");
+    const canvas = document.querySelectorAll("#qr-previews canvas")[canvasIndex];
+    const image = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    const decoded = globalThis.jsQR(image.data, image.width, image.height);
+    return decoded?.data ?? null;
+  }, index);
+}
+
 test("administration edits stations and manages local drafts", async ({ isolatedPage: page }) => {
   await useTestRaceConfig(page);
   await page.goto("/admin.html");
@@ -128,6 +138,8 @@ test("administration detects a published configuration conflict and offers both 
 test("race generation renders QR previews and downloads matching JSON and PDF", async ({ isolatedPage: page }) => {
   await useTestRaceConfig(page);
   await page.goto("/admin.html");
+  await expect(page.locator("#qr-logo-enabled")).toBeDisabled();
+  await expect(page.locator("#qr-logo-enabled")).not.toBeChecked();
   await page.getByRole("textbox", { name: "Begrüßungstext" })
     .fill("Willkommen zur generierten Testjagd!");
   await page.locator("#race-logo").setInputFiles({
@@ -158,6 +170,10 @@ test("race generation renders QR previews and downloads matching JSON and PDF", 
   const generatedSnapshot = await readStoredGenerationSnapshot(page);
   expect(generatedSnapshot.config).toEqual(generatedConfig);
   expect(generatedSnapshot.qrArtifacts).toHaveLength(4);
+  expect(generatedSnapshot.sourceDraft.qrLogoEnabled).toBe(false);
+  for (let index = 0; index < generatedSnapshot.qrArtifacts.length; index += 1) {
+    expect(await decodeQrPreview(page, index)).toBe(generatedSnapshot.qrArtifacts[index].payload);
+  }
   const localStorageText = await page.evaluate(() => JSON.stringify(localStorage));
   for (const { stationSecret } of generatedSnapshot.secrets) {
     expect(localStorageText).not.toContain(stationSecret);
@@ -229,4 +245,95 @@ test("race generation renders QR previews and downloads matching JSON and PDF", 
   const replacementSnapshot = await readStoredGenerationSnapshot(page);
   expect(replacementSnapshot.config.raceId).toBe(replacementConfig.raceId);
   expect(replacementSnapshot.secrets).not.toEqual(generatedSnapshot.secrets);
+});
+
+test("QR logo setting persists, decodes, embeds in PDF, and restores exactly", async ({ isolatedPage: page }) => {
+  await useTestRaceConfig(page);
+  await page.goto("/admin.html");
+  await expect(page.locator("#qr-logo-enabled")).toBeDisabled();
+  await page.locator("#race-logo").setInputFiles({
+    name: "logo.png",
+    mimeType: "image/png",
+    buffer: await readFile(new URL("../icons/icon-192.png", import.meta.url))
+  });
+
+  const qrLogoSetting = page.getByRole("checkbox", {
+    name: "Logo in QR-Codes anzeigen"
+  });
+  await expect(qrLogoSetting).toBeEnabled();
+  await expect(qrLogoSetting).not.toBeChecked();
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.locator("#save-status")).toHaveText("Entwurf gespeichert");
+  await page.reload();
+  await expect(qrLogoSetting).not.toBeChecked();
+
+  await page.getByRole("button", { name: "Schnitzeljagd generieren" }).click();
+  await expect(page.locator("#qr-previews canvas")).toHaveCount(4);
+  const standardGeneration = await readStoredGenerationSnapshot(page);
+  const standardImages = await page.locator("#qr-previews canvas").evaluateAll((canvases) =>
+    canvases.map((canvas) => canvas.toDataURL())
+  );
+  await qrLogoSetting.check();
+  await expect.poll(() => decodeQrPreview(page)).not.toBeNull();
+  const generated = await readStoredGenerationSnapshot(page);
+  expect(generated.sourceDraft.qrLogoEnabled).toBe(true);
+  expect(generated.config.raceId).toBe(standardGeneration.config.raceId);
+  expect(generated.config.logoDataUrl).toMatch(/^data:image\/png;base64,/);
+  expect(Object.hasOwn(generated.config, "qrLogoEnabled")).toBe(false);
+  expect(generated.secrets).toEqual(standardGeneration.secrets);
+  expect(generated.qrArtifacts).toEqual(standardGeneration.qrArtifacts);
+  for (let index = 0; index < generated.qrArtifacts.length; index += 1) {
+    expect(await decodeQrPreview(page, index)).toBe(generated.qrArtifacts[index].payload);
+  }
+  const backingPixel = await page.evaluate(async () => {
+    const { createQrRenderPlan } = await import("./src/qr-renderer.js");
+    const canvas = document.querySelector("#qr-previews canvas");
+    const image = new Image();
+    image.src = document.querySelector("#race-logo-preview").src;
+    await image.decode();
+    const plan = createQrRenderPlan(
+      "sample payload",
+      canvas.width,
+      { logoDataUrl: image.src, includeLogo: true },
+      { width: image.naturalWidth, height: image.naturalHeight }
+    );
+    const x = Math.floor(plan.logoPlacement.x + 1);
+    const y = Math.floor(canvas.height / 2);
+    return [...canvas.getContext("2d").getImageData(x, y, 1, 1).data];
+  });
+  expect(backingPixel).toEqual([255, 255, 255, 255]);
+  const previewImages = await page.locator("#qr-previews canvas").evaluateAll((canvases) =>
+    canvases.map((canvas) => canvas.toDataURL())
+  );
+  expect(previewImages).not.toEqual(standardImages);
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.locator("#save-status")).toHaveText("Entwurf gespeichert");
+
+  const pdfDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "QR-Codes als PDF herunterladen" }).click();
+  const pdfDownload = await pdfDownloadPromise;
+  const pdf = await readFile(await pdfDownload.path(), "latin1");
+  const pdfBytes = await readFile(await pdfDownload.path());
+  expect(pdf).toContain("/Subtype /Image");
+  expect(pdf).toContain("/DCTDecode");
+  expect(pdf).toContain("/Logo Do");
+
+  await page.reload();
+  await expect(qrLogoSetting).toBeChecked();
+  await page.getByRole("button", { name: "Gespeicherte Schnitzeljagd laden" }).click();
+  await expect(page.locator("#qr-previews canvas")).toHaveCount(4);
+  const restoredImages = await page.locator("#qr-previews canvas").evaluateAll((canvases) =>
+    canvases.map((canvas) => canvas.toDataURL())
+  );
+  expect(restoredImages).toEqual(previewImages);
+  const restored = await readStoredGenerationSnapshot(page);
+  expect(restored.qrArtifacts).toEqual(generated.qrArtifacts);
+  expect(restored.secrets).toEqual(generated.secrets);
+  const restoredPdfDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "QR-Codes als PDF herunterladen" }).click();
+  const restoredPdfDownload = await restoredPdfDownloadPromise;
+  expect(await readFile(await restoredPdfDownload.path())).toEqual(pdfBytes);
+  await page.getByRole("button", { name: "Logo entfernen" }).click();
+  await expect(qrLogoSetting).toBeDisabled();
+  await expect(qrLogoSetting).not.toBeChecked();
 });

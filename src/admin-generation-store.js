@@ -6,6 +6,7 @@ import { sha256Hex } from "./crypto-identifiers.js";
 import { parseQrPayloadUrl } from "./qr-payload.js";
 import { validateRaceConfig } from "./race-config.js";
 import { GENERATED_SNAPSHOT_VERSION } from "./race-generation.js";
+import { createQrMatrix } from "./qr-renderer.js";
 
 export const ADMIN_GENERATION_DATABASE = "schnitzeljagd-admin";
 export const ADMIN_GENERATION_DATABASE_VERSION = 1;
@@ -64,6 +65,7 @@ export async function validateGeneratedSnapshot(
         "maxDurationMinutes",
         "welcomeText",
         "logoDataUrl",
+        "qrLogoEnabled",
         "stations"
       ].includes(key)
     ) &&
@@ -143,6 +145,11 @@ export async function validateGeneratedSnapshot(
         parsedPayload.stationIdentifier === station.id &&
         parsedPayload.secret === artifact.stationSecret
     );
+    try {
+      createQrMatrix(artifact.payload, snapshot.sourceDraft.qrLogoEnabled ? "H" : "M");
+    } catch {
+      throw new AdminGenerationStoreError("corrupt");
+    }
   }
 
   return true;

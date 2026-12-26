@@ -117,7 +117,7 @@ test("service worker cache is versioned and waits for an explicit update", async
     new URL("../sw.js", import.meta.url),
     "utf8"
   );
-  assert.match(serviceWorker, /schnitzeljagd-shell-v14/);
+  assert.match(serviceWorker, /schnitzeljagd-shell-v15/);
   assert.match(serviceWorker, /src\/participant-view\.js/);
   assert.match(serviceWorker, /src\/camera-scanner\.js/);
   assert.match(serviceWorker, /src\/status-notification\.js/);

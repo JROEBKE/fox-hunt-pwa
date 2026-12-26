@@ -16,7 +16,11 @@ import {
 } from "../src/race-generation.js";
 import { createDraftFingerprint, validateAdministrationDraft } from "../src/admin-config.js";
 import { validateRaceConfig } from "../src/race-config.js";
-import { createQrMatrix } from "../src/qr-renderer.js";
+import {
+  createQrMatrix,
+  createQrRenderPlan,
+  QrEncodingError
+} from "../src/qr-renderer.js";
 import { createQrPdf } from "../src/pdf-export.js";
 import { createRaceConfigJson } from "../src/config-download.js";
 
@@ -208,12 +212,44 @@ test("QR preview matrix is generated for every payload", async () => {
   }
 });
 
+test("QR render plan preserves payload, quiet zone, logo centering, and aspect ratio", async () => {
+  const snapshot = await generateRaceSnapshot({
+    draft: createDraft(1),
+    applicationUrl: "https://example.org/"
+  });
+  const payload = snapshot.qrArtifacts[0].payload;
+  const standard = createQrRenderPlan(payload, 512);
+  const branded = createQrRenderPlan(
+    payload,
+    512,
+    { logoDataUrl: "data:image/png;base64,logo", includeLogo: true },
+    { width: 240, height: 120 }
+  );
+  const placement = branded.logoPlacement;
+
+  assert.ok(branded.matrix.length >= standard.matrix.length);
+  assert.equal(standard.quietZone, 4);
+  assert.ok(placement.width <= 512 * 0.15);
+  assert.equal(placement.x + placement.width / 2, 256);
+  assert.equal(placement.y + placement.height / 2, 256);
+  assert.ok(Math.abs(placement.imageWidth / placement.imageHeight - 2) < 0.0001);
+  assert.equal(snapshot.qrArtifacts[0].payload, payload);
+});
+
+test("QR encoder reports an explicit error when the selected correction level cannot encode the payload", () => {
+  assert.throws(
+    () => createQrMatrix("x".repeat(3000), "H"),
+    (error) => error instanceof QrEncodingError &&
+      error.code === "qr-encoding-failed"
+  );
+});
+
 test("PDF contains one A4 page per generated station", async () => {
   const snapshot = await generateRaceSnapshot({
     draft: createDraft(20),
     applicationUrl: "https://example.org/"
   });
-  const blob = createQrPdf(snapshot);
+  const blob = await createQrPdf(snapshot);
   const pdf = await blob.text();
 
   assert.equal(blob.type, "application/pdf");

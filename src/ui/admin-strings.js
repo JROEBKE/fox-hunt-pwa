@@ -13,6 +13,8 @@ export const adminStrings = Object.freeze({
   logoFileReadFailed: "Die Logo-Datei konnte nicht gelesen werden.",
   logoFileInvalid: "Die Logo-Datei ist ungültig oder beschädigt.",
   logoPreviewAlt: "Vorschau des Schnitzeljagd-Logos",
+  qrLogoEncodingFailed:
+    "Die QR-Codes konnten mit Logo und Fehlerkorrektur H nicht sicher erstellt werden. Bitte kürzen Sie die QR-Adresse oder deaktivieren Sie das Logo in QR-Codes.",
   discardConfirmation:
     "Ungespeicherte Änderungen und der gespeicherte Entwurf werden verworfen. Die veröffentlichte Konfiguration wird wiederhergestellt. Fortfahren?",
   storageUnavailable: "Der Browser konnte den lokalen Entwurf nicht bereitstellen.",

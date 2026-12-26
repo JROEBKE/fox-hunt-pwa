@@ -1,5 +1,6 @@
 import {
   createDraftFromPublished,
+  createDraftFingerprint,
   deepClone,
   DraftStorageError,
   draftsDiffer,
@@ -25,7 +26,10 @@ import {
   saveGeneratedSnapshot,
   validateGeneratedSnapshot
 } from "./admin-generation-store.js";
-import { renderQrToCanvas } from "./qr-renderer.js";
+import {
+  createQrMatrix,
+  renderQrToCanvas
+} from "./qr-renderer.js";
 import { downloadQrPdf } from "./pdf-export.js";
 import { getApplicationBaseUrl } from "./qr-payload.js";
 import { strings } from "./ui/strings.js";
@@ -45,6 +49,7 @@ const welcomeTextCount = document.querySelector("#welcome-text-count");
 const raceLogoInput = document.querySelector("#race-logo");
 const raceLogoPreviewContainer = document.querySelector("#race-logo-preview-container");
 const raceLogoPreview = document.querySelector("#race-logo-preview");
+const qrLogoEnabledInput = document.querySelector("#qr-logo-enabled");
 const startNameInput = document.querySelector("#start-name");
 const startDescriptionInput = document.querySelector("#start-description");
 const finishNameInput = document.querySelector("#finish-name");
@@ -132,6 +137,9 @@ function invalidateGeneratedArtifacts() {
 }
 
 function getGenerationStoreErrorMessage(error) {
+  if (error?.code === "qr-encoding-failed") {
+    return adminStrings.qrLogoEncodingFailed;
+  }
   if (!(error instanceof AdminGenerationStoreError)) {
     return adminStrings.generationFailed;
   }
@@ -210,6 +218,23 @@ welcomeTextInput.addEventListener("input", () => {
   markUnsaved();
 });
 
+qrLogoEnabledInput.addEventListener("change", async () => {
+  if (draft) {
+    draft.qrLogoEnabled = qrLogoEnabledInput.checked;
+  }
+  dirty = true;
+  setSaveStatus(adminStrings.unsavedChanges);
+
+  if (
+    generatedSnapshot &&
+    isDraftDifferentOnlyByQrLogo(generatedSnapshot, draft)
+  ) {
+    await updateGeneratedQrLogo(generatedSnapshot, qrLogoEnabledInput.checked);
+  } else {
+    markUnsaved();
+  }
+});
+
 raceLogoInput.addEventListener("change", async () => {
   const [file] = raceLogoInput.files || [];
   if (!file || !draft) {
@@ -218,6 +243,7 @@ raceLogoInput.addEventListener("change", async () => {
 
   try {
     draft.logoDataUrl = await readRaceLogoFile(file);
+    updateQrLogoControl();
     raceLogoPreview.src = draft.logoDataUrl;
     raceLogoPreviewContainer.hidden = false;
     markUnsaved();
@@ -240,12 +266,75 @@ document.querySelector("#remove-race-logo").addEventListener("click", () => {
     return;
   }
   draft.logoDataUrl = null;
+  draft.qrLogoEnabled = false;
   raceLogoInput.value = "";
   raceLogoPreview.removeAttribute("src");
   raceLogoPreviewContainer.hidden = true;
+  updateQrLogoControl();
   markUnsaved();
   showErrors([]);
 });
+
+function updateQrLogoControl() {
+  const hasLogo = Boolean(draft?.logoDataUrl);
+  qrLogoEnabledInput.disabled = !hasLogo;
+  qrLogoEnabledInput.checked = hasLogo && draft.qrLogoEnabled === true;
+}
+
+function isDraftDifferentOnlyByQrLogo(snapshot, currentDraft) {
+  const comparableDraft = deepClone(currentDraft);
+  if (Object.hasOwn(snapshot.sourceDraft, "qrLogoEnabled")) {
+    comparableDraft.qrLogoEnabled = snapshot.sourceDraft.qrLogoEnabled;
+  } else {
+    delete comparableDraft.qrLogoEnabled;
+  }
+  return createDraftFingerprint(comparableDraft) === snapshot.sourceFingerprint;
+}
+
+async function updateGeneratedQrLogo(snapshot, enabled) {
+  const sourceDraft = {
+    ...deepClone(snapshot.sourceDraft),
+    qrLogoEnabled: enabled
+  };
+  const updatedSnapshot = {
+    ...snapshot,
+    sourceDraft,
+    sourceFingerprint: createDraftFingerprint(sourceDraft)
+  };
+
+  try {
+    const errorCorrectionLevel = enabled ? "H" : "M";
+    for (const artifact of updatedSnapshot.qrArtifacts) {
+      createQrMatrix(artifact.payload, errorCorrectionLevel);
+    }
+    const stagedPreviews = document.createElement("div");
+    await renderQrPreviews(updatedSnapshot, stagedPreviews);
+    await saveGeneratedSnapshot(
+      updatedSnapshot,
+      window.indexedDB,
+      window.crypto
+    );
+    generatedSnapshot = updatedSnapshot;
+    storedGenerationSnapshot = updatedSnapshot;
+    qrPreviews.replaceChildren(...stagedPreviews.childNodes);
+    generationStatus.textContent = adminStrings.generationNotPublished;
+    generationStatus.className = "generation-status generation-status-generated";
+    setSavedGenerationState(adminStrings.generationSaved, true);
+    updateStatus();
+  } catch (error) {
+    if (Object.hasOwn(snapshot.sourceDraft, "qrLogoEnabled")) {
+      draft.qrLogoEnabled = snapshot.sourceDraft.qrLogoEnabled;
+    } else {
+      delete draft.qrLogoEnabled;
+    }
+    qrLogoEnabledInput.checked = snapshot.sourceDraft.qrLogoEnabled === true;
+    const message = getGenerationStoreErrorMessage(error);
+    generationStatus.textContent = message;
+    generationStatus.className = "generation-status generation-status-outdated";
+    setSavedGenerationState(adminStrings.generationSaveFailed, true);
+    showErrors([message]);
+  }
+}
 
 function updateConflictWarning() {
   const conflict = document.querySelector("#configuration-conflict");
@@ -326,6 +415,7 @@ function renderDraft() {
 
   raceNameInput.value = draft.name || "";
   welcomeTextInput.value = draft.welcomeText || "";
+  updateQrLogoControl();
   raceLogoInput.value = "";
   raceLogoPreview.alt = adminStrings.logoPreviewAlt;
   if (draft.logoDataUrl) {
@@ -354,6 +444,7 @@ function renderDraft() {
 function readDraftFromForm() {
   setRaceName(draft, raceNameInput.value);
   draft.welcomeText = welcomeTextInput.value;
+  draft.qrLogoEnabled = qrLogoEnabledInput.checked;
   getStart(draft).name = startNameInput.value;
   getStart(draft).description = startDescriptionInput.value;
   getFinish(draft).name = finishNameInput.value;
@@ -655,7 +746,7 @@ restoreGeneratedRace.addEventListener("click", async () => {
     generationStatus.textContent = adminStrings.generationNotPublished;
     generationStatus.className = "generation-status generation-status-generated";
     generationActions.hidden = false;
-    renderQrPreviews(snapshot);
+    await renderQrPreviews(snapshot);
     showErrors([]);
   } catch (error) {
     generatedSnapshot = null;
@@ -670,8 +761,8 @@ restoreGeneratedRace.addEventListener("click", async () => {
   }
 });
 
-function renderQrPreviews(snapshot) {
-  qrPreviews.replaceChildren();
+async function renderQrPreviews(snapshot, container = qrPreviews) {
+  container.replaceChildren();
 
   for (const artifact of snapshot.qrArtifacts) {
     const card = document.createElement("article");
@@ -693,10 +784,13 @@ function renderQrPreviews(snapshot) {
       "aria-label",
       `QR-Code für ${stationLabel}: ${artifact.station.name}`
     );
-    renderQrToCanvas(artifact.payload, canvas, 256);
+    await renderQrToCanvas(artifact.payload, canvas, 256, {
+      logoDataUrl: snapshot.sourceDraft.logoDataUrl,
+      includeLogo: snapshot.sourceDraft.qrLogoEnabled === true
+    });
 
     card.append(heading, canvas);
-    qrPreviews.append(card);
+    container.append(card);
   }
 }
 
@@ -733,6 +827,10 @@ generateRaceButton.addEventListener("click", async () => {
       applicationUrl: baseUrl,
       cryptoApi: window.crypto
     });
+    const errorCorrectionLevel = draft.qrLogoEnabled ? "H" : "M";
+    for (const artifact of snapshot.qrArtifacts) {
+      createQrMatrix(artifact.payload, errorCorrectionLevel);
+    }
     const validation = validateRaceConfig(snapshot.config);
     if (!validation.valid) {
       throw new Error(validation.errors.join(" "));
@@ -747,7 +845,7 @@ generateRaceButton.addEventListener("click", async () => {
     generationStatus.textContent = adminStrings.generationNotPublished;
     generationStatus.className = "generation-status generation-status-generated";
     generationActions.hidden = false;
-    renderQrPreviews(snapshot);
+    await renderQrPreviews(snapshot);
     showErrors([]);
   } catch (error) {
     const message = getGenerationStoreErrorMessage(error);
@@ -785,7 +883,7 @@ document.querySelector("#download-config").addEventListener("click", () => {
   }
 });
 
-document.querySelector("#download-pdf").addEventListener("click", () => {
+document.querySelector("#download-pdf").addEventListener("click", async () => {
   if (
     !generatedSnapshot ||
     isSnapshotOutdated(generatedSnapshot, draft)
@@ -796,7 +894,7 @@ document.querySelector("#download-pdf").addEventListener("click", () => {
   }
 
   try {
-    downloadQrPdf(generatedSnapshot);
+    await downloadQrPdf(generatedSnapshot);
   } catch {
     generationStatus.textContent =
       "Das PDF konnte nicht erstellt oder heruntergeladen werden.";

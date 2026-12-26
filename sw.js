@@ -1,4 +1,4 @@
-const CACHE_NAME = "schnitzeljagd-shell-v14";
+const CACHE_NAME = "schnitzeljagd-shell-v15";
 const CACHE_PREFIX = "schnitzeljagd-shell-";
 const SHELL_URLS = [
   "./",

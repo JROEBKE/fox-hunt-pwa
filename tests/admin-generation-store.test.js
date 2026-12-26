@@ -203,7 +203,31 @@ test("generation snapshot survives reload and restores exact secrets, QR payload
     generated.qrArtifacts.map(({ payload }) => payload)
   );
   assert.equal(createRaceConfigJson(restored.config), createRaceConfigJson(generated.config));
-  assert.equal(await createQrPdf(restored).text(), await createQrPdf(generated).text());
+  assert.equal(
+    await (await createQrPdf(restored)).text(),
+    await (await createQrPdf(generated)).text()
+  );
+});
+
+test("QR-logo option persists in generations while legacy snapshots remain valid", async () => {
+  const draft = createDraft();
+  draft.logoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+  draft.qrLogoEnabled = true;
+  const generated = await generateSnapshot(draft);
+  const idb = createFakeIndexedDb();
+  await saveGeneratedSnapshot(generated, idb.api);
+  const restored = await loadGeneratedSnapshot(idb.api);
+
+  assert.equal(restored.sourceDraft.qrLogoEnabled, true);
+  assert.equal(Object.hasOwn(restored.config, "qrLogoEnabled"), false);
+  assert.deepEqual(restored.qrArtifacts, generated.qrArtifacts);
+
+  const legacyDraft = createDraft();
+  legacyDraft.welcomeText = "Willkommen";
+  legacyDraft.logoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+  const legacy = await generateSnapshot(legacyDraft);
+  assert.equal(Object.hasOwn(legacy.sourceDraft, "qrLogoEnabled"), false);
+  assert.equal(await validateGeneratedSnapshot(legacy), true);
 });
 
 test("snapshot validation checks its version and race, station, commitment, and QR relationships", async () => {

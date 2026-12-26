@@ -183,15 +183,18 @@ test("race name is persisted with draft", () => {
 test("welcome text and logo are retained in draft save/load and fingerprinting", () => {
   const storage = createMemoryStorage();
   const draft = createDraftFromPublished(published);
+  assert.equal(draft.qrLogoEnabled, false);
   const initialFingerprint = createDraftFingerprint(draft);
   draft.welcomeText = "Willkommen zur Schnitzeljagd!";
   draft.logoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+  draft.qrLogoEnabled = true;
   assert.deepEqual(validateAdministrationDraft(draft), []);
   saveDraft(storage, draft, published);
 
   const restored = loadDraft(storage);
   assert.equal(restored.welcomeText, draft.welcomeText);
   assert.equal(restored.logoDataUrl, draft.logoDataUrl);
+  assert.equal(restored.qrLogoEnabled, true);
   assert.notEqual(createDraftFingerprint(restored), initialFingerprint);
 
   const changedBranding = deepClone(restored);
@@ -200,6 +203,11 @@ test("welcome text and logo are retained in draft save/load and fingerprinting",
     createDraftFingerprint(changedBranding),
     createDraftFingerprint(restored)
   );
+
+  restored.logoDataUrl = null;
+  assert.ok(validateAdministrationDraft(restored).some((error) =>
+    error.includes("QR-Code-Logo")
+  ));
 });
 
 test("new draft from legacy published config has no logo and uses editable default text", () => {
