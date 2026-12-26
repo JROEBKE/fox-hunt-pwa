@@ -56,7 +56,16 @@ export async function validateGeneratedSnapshot(
   );
   assertSnapshot(
     Object.keys(snapshot.sourceDraft).every((key) =>
-      ["schemaVersion", "raceId", "name", "isSample", "maxDurationMinutes", "stations"].includes(key)
+      [
+        "schemaVersion",
+        "raceId",
+        "name",
+        "isSample",
+        "maxDurationMinutes",
+        "welcomeText",
+        "logoDataUrl",
+        "stations"
+      ].includes(key)
     ) &&
       snapshot.sourceDraft.stations.every((station) =>
         Object.keys(station).every((key) =>
@@ -82,6 +91,10 @@ export async function validateGeneratedSnapshot(
   assertSnapshot(
     snapshot.config.name === snapshot.sourceDraft.name.trim() &&
       snapshot.config.maxDurationMinutes === snapshot.sourceDraft.maxDurationMinutes &&
+      (snapshot.config.welcomeText || "") ===
+        (snapshot.sourceDraft.welcomeText?.trim() || "") &&
+      (snapshot.config.logoDataUrl || null) ===
+        (snapshot.sourceDraft.logoDataUrl || null) &&
       expectedConfigOrder.length === stations.length &&
       sourceIntermediateCount + 2 === stations.length &&
       expectedConfigOrder.every((sourceStation, index) =>

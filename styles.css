@@ -439,6 +439,341 @@ dialog h2 {
   display: none !important;
 }
 
+/* Participant dashboard */
+#main-content {
+  max-width: 70rem;
+  padding: 0 0.75rem 1.5rem;
+}
+
+.participant-screen {
+  width: min(100%, 27rem);
+  min-height: 39rem;
+  margin: 0 auto;
+  padding: 0 1rem 1.25rem;
+  border: 1px solid #d5e3e0;
+  border-radius: 1.25rem;
+  background: #ffffff;
+  box-shadow: 0 0.5rem 1.5rem rgb(24 52 61 / 8%);
+}
+
+.notification-slot {
+  height: 4.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.participant-notification {
+  position: static;
+  width: 100%;
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border: 0;
+  border-radius: 0.7rem;
+  background: #176a59;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+
+.participant-heading {
+  min-height: 6.25rem;
+  padding: 0.35rem 0 0.75rem;
+  text-align: center;
+}
+
+.participant-heading .eyebrow {
+  margin-bottom: 0.4rem;
+  color: #526d71;
+  font-size: 0.78rem;
+}
+
+.participant-heading h1 {
+  margin: 0;
+  color: #173c46;
+  font-size: clamp(1.35rem, 6vw, 1.7rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.participant-state-content {
+  min-height: 12.8rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+#welcome-view {
+  align-items: center;
+  text-align: center;
+}
+
+.race-logo {
+  width: 4.7rem;
+  height: 4.7rem;
+  margin: 0 auto 0.5rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #e4f2ee;
+}
+
+.race-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.welcome-text {
+  max-width: 24rem;
+  margin: 0.5rem auto;
+  color: #52696d;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.progress-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid #d5e3e0;
+  border-radius: 1rem;
+  background: #f0f7f5;
+  box-shadow: none;
+}
+
+.progress-card p {
+  margin: 0;
+}
+
+.timer-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.timer-heading .eyebrow,
+.progress-card .eyebrow {
+  color: #526d71;
+  font-size: 0.85rem;
+}
+
+.countdown {
+  flex: 0 0 auto;
+  color: #33656c;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  text-align: right;
+}
+
+.progress-card.overdue {
+  border-color: #d98383;
+  background: #fbe6e6;
+  color: #842727;
+}
+
+.progress-card.overdue .eyebrow,
+.progress-card.overdue .countdown,
+.progress-card.overdue .elapsed-time,
+.progress-card.overdue .progress-count {
+  color: #842727;
+}
+
+.elapsed-time {
+  margin: 0 !important;
+  color: #123f4e;
+  font-size: clamp(2.05rem, 10.5vw, 2.8rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.progress-count {
+  max-width: none;
+  margin: 0;
+  color: #123f4e;
+  font-size: 1rem;
+  font-weight: 750;
+  text-align: left;
+}
+
+.progress-bar {
+  height: 0.5rem;
+  margin-top: 0.2rem;
+  overflow: hidden;
+  border-radius: 99rem;
+  background: #d4e5e2;
+}
+
+.progress-bar span {
+  width: 0;
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+  background: #19816f;
+}
+
+.participant-action-slot {
+  height: 4.1rem;
+  display: flex;
+  align-items: center;
+}
+
+.participant-action-slot .primary-button {
+  width: 100%;
+  min-height: 3.4rem;
+  border-radius: 0.8rem;
+  font-size: 1rem;
+  touch-action: manipulation;
+}
+
+.participant-action-slot button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.participant-details {
+  margin-top: 0.55rem;
+}
+
+.disclosure {
+  margin-top: 0.6rem;
+  padding: 0 0.8rem;
+  border: 1px solid #d5e3e0;
+  border-radius: 0.7rem;
+}
+
+.disclosure > summary {
+  min-height: 3rem;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: #174a5b;
+  font-weight: 700;
+}
+
+.disclosure[open] > summary {
+  border-bottom: 1px solid #e2eae8;
+}
+
+.station-overview,
+.scan-history {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.65rem 0 0.8rem 1.5rem;
+}
+
+.station-overview {
+  list-style: none;
+  padding-left: 0;
+}
+
+.station-overview li,
+.scan-history li {
+  min-width: 0;
+  padding: 0.7rem;
+  border: 1px solid #d7e0dc;
+  border-radius: 0.55rem;
+  background: #fafcfb;
+}
+
+.station-overview li.station-completed {
+  border-inline-start: 0.35rem solid #24745a;
+  background: #edf8f3;
+}
+
+.station-overview li.station-open {
+  border-inline-start: 0.35rem solid #71858b;
+}
+
+.station-name-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+
+.station-name-row strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.station-state {
+  flex: 0 0 auto;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.station-description {
+  margin: 0.4rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.scan-history h3,
+.scan-history p {
+  margin: 0;
+}
+
+.scan-history p {
+  margin-top: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.participant-secondary-actions {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.participant-secondary-actions button {
+  width: 100%;
+  min-height: 3rem;
+  touch-action: manipulation;
+}
+
+.completed-time-limit {
+  margin: 0.55rem 0 0;
+  color: #526d71;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.race-logo-preview {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.race-logo-preview img {
+  width: 6rem;
+  height: 6rem;
+  object-fit: contain;
+  border: 1px solid #d7e0dc;
+  border-radius: 0.4rem;
+}
+
+@media (max-width: 30rem) {
+  #main-content {
+    padding: 0 0.35rem 1rem;
+  }
+
+  .participant-screen {
+    min-height: 37rem;
+    padding-inline: 0.85rem;
+    border-radius: 1rem;
+  }
+
+  .participant-heading {
+    min-height: 5.8rem;
+  }
+}
+
 .participant-view {
   max-width: 46rem;
   margin-inline: auto;
@@ -679,4 +1014,127 @@ dialog h2 {
     align-items: stretch;
     flex-direction: column;
   }
+}
+
+#main-content .progress-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  justify-content: initial;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid #d5e3e0;
+  border-radius: 1rem;
+  background: #f0f7f5;
+  box-shadow: none;
+}
+
+#main-content .progress-card.overdue {
+  border-color: #d98383;
+  background: #fbe6e6;
+  color: #842727;
+}
+
+#main-content .progress-card.overdue .eyebrow,
+#main-content .progress-card.overdue .countdown,
+#main-content .progress-card.overdue .elapsed-time,
+#main-content .progress-card.overdue .progress-count {
+  color: #842727;
+}
+
+#main-content .elapsed-time {
+  margin: 0;
+  color: #123f4e;
+  font-size: clamp(2.05rem, 10.5vw, 2.8rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+#main-content .progress-count {
+  max-width: none;
+  margin: 0;
+  color: #123f4e;
+  font-size: 1rem;
+  font-weight: 750;
+  text-align: left;
+}
+
+#main-content .participant-secondary-actions {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+#main-content .station-overview,
+#main-content .scan-history {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.65rem 0 0.8rem 1.5rem;
+}
+
+#main-content .station-overview {
+  list-style: none;
+  padding-left: 0;
+}
+
+#main-content .station-overview li,
+#main-content .scan-history li {
+  min-width: 0;
+  padding: 0.7rem;
+  border: 1px solid #d7e0dc;
+  border-radius: 0.55rem;
+  background: #fafcfb;
+}
+
+#main-content .station-overview li.station-completed {
+  border-inline-start: 0.35rem solid #24745a;
+  background: #edf8f3;
+}
+
+#main-content .station-overview li.station-open {
+  border-inline-start: 0.35rem solid #71858b;
+}
+
+#main-content .station-name-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+
+#main-content .station-name-row strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#main-content .station-state {
+  flex: 0 0 auto;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+#main-content .station-description {
+  margin: 0.4rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#main-content .scan-history h3,
+#main-content .scan-history p {
+  margin: 0;
+}
+
+#main-content .scan-history p {
+  margin-top: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#main-content .participant-secondary-actions button {
+  width: 100%;
+  min-height: 3rem;
+  touch-action: manipulation;
 }

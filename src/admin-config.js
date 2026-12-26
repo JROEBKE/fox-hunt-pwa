@@ -1,3 +1,5 @@
+import { validateRaceLogoDataUrl } from "./race-logo.js";
+
 export const DRAFT_STORAGE_KEY = "schnitzeljagd.admin.draft.v1";
 export const DRAFT_STORAGE_VERSION = 1;
 
@@ -34,6 +36,12 @@ export function createDraftFromPublished(published) {
   }
 
   const draft = deepClone(published);
+  draft.welcomeText = typeof draft.welcomeText === "string"
+    ? draft.welcomeText
+    : "";
+  draft.logoDataUrl = typeof draft.logoDataUrl === "string"
+    ? draft.logoDataUrl
+    : null;
   let start = draft.stations.find((station) => station.kind === "start");
   let finish = draft.stations.find((station) => station.kind === "finish");
 
@@ -127,6 +135,23 @@ export function validateAdministrationDraft(draft) {
   }
   if (typeof draft.name !== "string" || draft.name.trim() === "") {
     errors.push("Der Name der Schnitzeljagd darf nicht leer sein.");
+  }
+  if (
+    draft.welcomeText !== undefined &&
+    (
+      typeof draft.welcomeText !== "string" ||
+      draft.welcomeText.length > 250
+    )
+  ) {
+    errors.push("Der Begrüßungstext muss höchstens 250 Zeichen lang sein.");
+  }
+  if (draft.logoDataUrl !== undefined && draft.logoDataUrl !== null) {
+    const logoValidation = validateRaceLogoDataUrl(draft.logoDataUrl);
+    if (!logoValidation.valid) {
+      errors.push(logoValidation.code === "too-large"
+        ? "Das Logo darf höchstens 512 KiB groß sein."
+        : "Das Logo muss eine gültige PNG-, JPEG- oder WebP-Datei sein.");
+    }
   }
 
   const intermediateStations = draft.stations
@@ -245,7 +270,20 @@ export function resetToPublished(storage, published) {
 }
 
 export function draftsDiffer(published, draft) {
-  return JSON.stringify(published) !== JSON.stringify(draft);
+  const normalize = (configuration) => {
+    const normalized = deepClone(configuration);
+    if (
+      typeof normalized.welcomeText !== "string" ||
+      normalized.welcomeText.trim() === ""
+    ) {
+      delete normalized.welcomeText;
+    }
+    if (normalized.logoDataUrl === null) {
+      delete normalized.logoDataUrl;
+    }
+    return normalized;
+  };
+  return JSON.stringify(normalize(published)) !== JSON.stringify(normalize(draft));
 }
 
 export function publishedConfigurationChanged(published, publishedBaseline) {
@@ -259,7 +297,7 @@ export function createDraftFingerprint(draft) {
   if (!draft || typeof draft !== "object") {
     return "";
   }
-  return JSON.stringify({
+  const fingerprint = {
     name: typeof draft.name === "string" ? draft.name.trim() : "",
     maxDurationMinutes: draft.maxDurationMinutes,
     stations: Array.isArray(draft.stations)
@@ -271,5 +309,17 @@ export function createDraftFingerprint(draft) {
             : ""
         }))
       : []
-  });
+  };
+  if (
+    Object.prototype.hasOwnProperty.call(draft, "welcomeText") ||
+    Object.prototype.hasOwnProperty.call(draft, "logoDataUrl")
+  ) {
+    fingerprint.welcomeText = typeof draft.welcomeText === "string"
+      ? draft.welcomeText.trim()
+      : "";
+    fingerprint.logoDataUrl = typeof draft.logoDataUrl === "string"
+      ? draft.logoDataUrl
+      : null;
+  }
+  return JSON.stringify(fingerprint);
 }

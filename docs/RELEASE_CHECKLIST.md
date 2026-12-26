@@ -1,6 +1,6 @@
 # Phase 5 Release Validation Checklist
 
-Validation update: 2026-12-25. This is local release validation only; nothing was deployed or published.
+Validation update: 2026-12-26. This is local release validation only; nothing was deployed or published.
 
 Status definitions:
 
@@ -32,6 +32,8 @@ Manual-device items must include device, OS, browser version, and test date befo
 | Camera permission denial and scanner cleanup | Passed | Browser API mock tests pass. Real permission prompts and camera release remain device checks. |
 | Privacy/imprint navigation, noindex metadata, robots, and no sitemap | Passed | Unit tests inspect all HTML routes, links, robots.txt, and absent sitemap. |
 | Administration draft conflict behavior | Passed | Existing draft and published-baseline tests pass. |
+| Participant welcome text and logo configuration | Passed | Playwright admin workflow saved, restored, and discarded welcome text and a validated raster logo; generation included both fields, and the participant browser workflow rendered them. Unit tests reject malformed, unsupported, signature-mismatched, and oversized logos. |
+| Legacy draft remains clean without optional branding | Passed | Unit regression test confirms default empty welcome text/no logo does not mark a legacy published configuration as changed. |
 | Generated race survives administration reload and restores exact artifacts | Passed | Playwright generated a race, reloaded admin, restored the same snapshot, and compared the exact public JSON and PDF output. IDs, station secrets, and QR payloads are read from the separate generated-snapshot store. |
 | Generated-snapshot integrity and failed replacement | Passed | Unit tests reject unsupported/corrupted and mismatched race/station/commitment/QR data; quota failure leaves the prior snapshot unchanged. |
 | Generated secrets separated from participant data and localStorage | Passed | Unit tests verify the dedicated administration database; browser test confirms generated secrets are absent from localStorage. Public JSON contains no raw secrets. |
@@ -41,13 +43,14 @@ Manual-device items must include device, OS, browser version, and test date befo
 
 | Check | Status | Evidence / remaining action |
 | --- | --- | --- |
-| Complete unit suite | Passed | 93 tests passed on 2026-12-25; rerun `npm test` after future code changes. |
-| Playwright browser functional suite | Passed | `npm run test:all`: 6 browser tests passed on Playwright 1.66.1 / Chromium 161.0.8219.4. Coverage includes administration drafts, conflicts, generation/persist/reload/restore/overwrite/QR/JSON/PDF downloads; participant start, scan validation, finish, reload, notifications, history, reset, PNG, offline continuation, legal links, and noindex. |
+| Complete unit suite | Passed | 101 tests passed on 2026-12-26; rerun `npm test` after future code changes. |
+| Playwright browser functional suite | Passed | `npm run test:all`: 10 browser tests passed on Playwright 1.66.1 / Chromium 161.0.8219.4. Coverage includes administration drafts, conflicts, welcome-text/logo save/restore, generation/persist/reload/restore/overwrite/QR/JSON/PDF downloads; participant start, timer/countdown/overtime, scan validation, finish, reload, responsive action layout at 320/375/390/430/768 px, branding, notifications, disclosures, reset, PNG, offline continuation, legal links, and noindex. |
 | Generated-race persistence unit coverage | Passed | Tests cover exact snapshot restoration, public-config/schema and cryptographic/QR consistency, unsupported/corrupt data, IDB unavailability/read/open/transaction/quota errors, atomic replacement, previous-snapshot preservation, and database isolation. |
-| JavaScript syntax | Passed | 39 project JavaScript files checked with `node --check`; repeat after future code changes. |
+| JavaScript syntax | Passed | All project JavaScript files outside `node_modules` checked with `node --check`; repeat after future code changes. |
 | Service worker runtime-module precache coverage | Passed | Test walks participant/admin static and dynamic import graphs against the worker cache list. |
 | Controlled update lifecycle | Passed | Unit tests verify no first-install reload, explicit update message, and one reload after controller change. |
 | Actual browser service-worker offline behavior | Passed | Local browser verified cached shell/legal navigation and offline session continuation. |
+| Participant responsive layout and primary-action placement | Passed | Deterministic Chromium checks found no horizontal overflow and stable action placement at 320, 375, 390, 430, and 768 px; participant entry was visually inspected at 375 px. This is not a WCAG or device certification. |
 | Actual browser update acceptance | Passed | A changed worker waited for user action; accepting updates activated v11 and later v12, reloaded the participant route, and removed the old app cache. Admin-route update acceptance remains untested. |
 | Restored-race QR scan notification precedence | Passed | Playwright offline test confirmed a successful station notification replaces no published-race mismatch notice. |
 | `git diff --check` | Passed | `git -c core.whitespace=cr-at-eol diff --check` completed without errors after the final edits. |

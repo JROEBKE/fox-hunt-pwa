@@ -24,6 +24,14 @@ test("participant starts, advances, completes, restores, exports, and resets", a
   await expect(page.locator("#completed-count")).toHaveText("0/3 Stationen abgeschlossen");
   await expect(notification).toHaveText("Die Jagd beginnt!");
   await expect(page.locator("#scan-history-details")).not.toHaveAttribute("open", "");
+  await expect(page.locator("#station-overview-details")).not.toHaveAttribute("open", "");
+  await page.locator("#station-overview-title").click();
+  await expect(page.locator("#station-overview-details")).toHaveAttribute("open", "");
+  await expect(page.locator("#station-overview li")).toHaveCount(3);
+  await expect(page.locator("#station-overview li").first())
+    .toContainText("Die erste Teststation.");
+  await page.locator("#station-overview-title").click();
+  await expect(page.locator("#station-overview-details")).not.toHaveAttribute("open", "");
 
   await page.clock.fastForward(2500);
   await expect(page.locator("#elapsed-duration")).toContainText("00:00:02");
@@ -62,19 +70,33 @@ test("participant starts, advances, completes, restores, exports, and resets", a
   await expect(page.locator("#completed-view")).toBeVisible();
   await expect(page.locator("#final-count")).toHaveText("3/3 Stationen abgeschlossen");
   await expect(page.locator("#final-duration")).not.toBeEmpty();
-  await expect(page.locator("#completed-history-details")).not.toHaveAttribute("open", "");
+  await expect(page.locator("#scan-history-details")).not.toHaveAttribute("open", "");
+  await expect(page.locator("#station-overview-details")).not.toHaveAttribute("open", "");
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: undefined
+    });
+  });
+  await page.locator("#primary-action").click();
+  await expect(page.locator("#notification")).toHaveText(
+    "Teilen wird von diesem Browser nicht unterstützt. Du kannst dein Ergebnis als PNG herunterladen."
+  );
+  await expect(page.getByRole("button", { name: "Ergebnis als PNG herunterladen" }))
+    .toBeVisible();
 
   await page.reload();
   await expect(page.locator("#completed-view")).toBeVisible();
   await expect(page.locator("#notification")).toBeHidden();
   await expect(page.locator("#final-count")).toHaveText("3/3 Stationen abgeschlossen");
-  await expect(page.locator("#completed-history-details")).not.toHaveAttribute("open", "");
+  await expect(page.locator("#scan-history-details")).not.toHaveAttribute("open", "");
 
-  await page.locator("#completed-history-title").click();
-  await expect(page.locator("#completed-history-details")).toHaveAttribute("open", "");
-  await expect(page.locator("#completed-scan-history li")).toHaveCount(4);
-  await page.locator("#completed-history-title").click();
-  await expect(page.locator("#completed-history-details")).not.toHaveAttribute("open", "");
+  await page.locator("#scan-history-title").click();
+  await expect(page.locator("#scan-history-details")).toHaveAttribute("open", "");
+  await expect(page.locator("#scan-history li")).toHaveCount(4);
+  await page.locator("#scan-history-title").click();
+  await expect(page.locator("#scan-history-details")).not.toHaveAttribute("open", "");
 
   const pngDownloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Ergebnis als PNG herunterladen" }).click();
@@ -86,12 +108,110 @@ test("participant starts, advances, completes, restores, exports, and resets", a
 
   await page.getByRole("button", { name: "Schnitzeljagd zurücksetzen" }).click();
   await expect(page.locator("#reset-dialog")).toBeVisible();
-  await expect(page.locator("#reset-warning")).toContainText("unwiderruflich gelöscht");
-  await page.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(page.locator("#reset-title"))
+    .toHaveText("Willst du wirklich von vorne beginnen?");
+  await expect(page.locator("#reset-warning"))
+    .toHaveText("Dein bisheriger Fortschritt geht verloren.");
+  await page.getByRole("button", { name: "Nein" }).click();
   await expect(page.locator("#completed-view")).toBeVisible();
   await page.getByRole("button", { name: "Schnitzeljagd zurücksetzen" }).click();
-  await page.getByRole("button", { name: "Zurücksetzen", exact: true }).click();
+  await page.getByRole("button", { name: "Ja", exact: true }).click();
   await expect(page.locator("#welcome-view")).toBeVisible();
+});
+
+test("participant displays configured German welcome text and embedded logo", async ({ isolatedPage: page }) => {
+  const logo = await readFile(new URL("../icons/icon-192.png", import.meta.url));
+  const config = {
+    ...testRace,
+    welcomeText: "Willkommen zu unserer Schnitzeljagd!",
+    logoDataUrl: `data:image/png;base64,${logo.toString("base64")}`
+  };
+  await useTestRaceConfig(page, () => config);
+  await page.goto("/index.html");
+
+  await expect(page.locator("#welcome-text"))
+    .toHaveText("Willkommen zu unserer Schnitzeljagd!");
+  await expect(page.locator("#race-logo"))
+    .toHaveAttribute("alt", "Logo der Schnitzeljagd");
+  await expect.poll(() => page.locator("#race-logo").evaluate((image) =>
+    image.complete && image.naturalWidth > 0
+  )).toBe(true);
+});
+
+test("participant action slot stays aligned without horizontal overflow across target widths", async ({ isolatedPage: page }) => {
+  await page.clock.install({ time: new Date("2025-03-03T10:00:00.000Z") });
+  await injectTestRaceConfig(page);
+  await page.goto("/index.html");
+
+  const widths = [320, 375, 390, 430, 768];
+  const actionSlot = page.locator(".participant-action-slot");
+  const actionTops = new Map();
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() =>
+      document.documentElement.scrollWidth <= document.documentElement.clientWidth
+    )).toBe(true);
+    actionTops.set(width, (await actionSlot.boundingBox()).y);
+  }
+
+  await page.goto(createTestQrUrl(page, station("start"), testSecrets.start));
+  await expect(page.locator("#running-view")).toBeVisible();
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() =>
+      document.documentElement.scrollWidth <= document.documentElement.clientWidth
+    )).toBe(true);
+    expect((await actionSlot.boundingBox()).y).toBe(actionTops.get(width));
+  }
+
+  await page.goto(createTestQrUrl(page, station("station", 1), testSecrets.station1));
+  await expect(page.locator("#completed-count")).toHaveText("1/3 Stationen abgeschlossen");
+  await page.goto(createTestQrUrl(page, station("station", 2), testSecrets.station2));
+  await expect(page.locator("#completed-count")).toHaveText("2/3 Stationen abgeschlossen");
+  await page.goto(createTestQrUrl(page, station("finish"), testSecrets.finish));
+  await expect(page.locator("#completed-view")).toBeVisible();
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() =>
+      document.documentElement.scrollWidth <= document.documentElement.clientWidth
+    )).toBe(true);
+    expect((await actionSlot.boundingBox()).y).toBe(actionTops.get(width));
+  }
+});
+
+test("maximum-duration countdown shows a single overrun notification and does not replay after reload", async ({ offlinePage: page }) => {
+  await page.clock.install({ time: new Date("2025-03-04T10:00:00.000Z") });
+  const limitedRace = { ...testRace, maxDurationMinutes: 1 };
+  await injectTestRaceConfig(page, limitedRace);
+  await page.goto(createTestQrUrl(page, station("start"), testSecrets.start));
+  const countdown = page.locator("#time-limit-countdown");
+  await expect(countdown).toBeVisible();
+  const initialCountdown = await countdown.textContent();
+  const secondsRemaining = initialCountdown
+    .match(/Noch 00:(\d{2}):(\d{2})$/)
+    .slice(1)
+    .reduce((seconds, value) => seconds * 60 + Number(value), 0);
+  expect(secondsRemaining).toBeGreaterThan(1);
+  await page.clock.fastForward((secondsRemaining - 1) * 1000);
+  await expect(page.locator("#time-limit-countdown")).toHaveText("Noch 00:00:01");
+  await page.clock.fastForward(2_000);
+  await expect(page.locator("#running-progress-card")).toHaveClass(/overdue/);
+  await expect(page.locator("#time-limit-countdown")).toHaveText("-00:00:01");
+  await expect(page.locator("#notification")).toHaveText("Zeitlimit überschritten");
+
+  await page.reload();
+  await expect(page.locator("#time-limit-countdown")).toHaveText("-00:00:01");
+  await expect(page.locator("#running-progress-card")).toHaveClass(/overdue/);
+  await expect(page.locator("#notification")).toBeHidden();
+
+  await page.goto(createTestQrUrl(page, station("station", 1), testSecrets.station1));
+  await page.goto(createTestQrUrl(page, station("station", 2), testSecrets.station2));
+  await page.goto(createTestQrUrl(page, station("finish"), testSecrets.finish));
+  await expect(page.locator("#completed-time-limit")).toHaveText("Zeitlimit überschritten");
+  await expect(page.locator("#completed-view")).toBeVisible();
+  const finalDuration = await page.locator("#final-duration").textContent();
+  await page.clock.fastForward(5_000);
+  await expect(page.locator("#final-duration")).toHaveText(finalDuration);
 });
 
 test("active participant session continues and completes offline after the shell is installed", async ({ offlinePage: page }) => {
@@ -154,7 +274,7 @@ test("active participant session continues and completes offline after the shell
 
   await page.getByRole("button", { name: "Schnitzeljagd zurücksetzen" }).click();
   await expect(page.locator("#reset-dialog")).toBeVisible();
-  await page.getByRole("button", { name: "Zurücksetzen", exact: true }).click();
+  await page.getByRole("button", { name: "Ja", exact: true }).click();
   await expect(page.locator("#welcome-view")).toBeVisible();
 
   await page.goto(createTestQrUrl(page, station("start"), testSecrets.start));

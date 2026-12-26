@@ -142,19 +142,22 @@ test("status notification replaces prior content and dismisses after ten seconds
   assert.equal(tasks.size, 0);
 });
 
-test("participant markup keeps histories collapsed and legal links in its footer", async () => {
+test("participant markup keeps details collapsed, uses a shared action, and keeps legal links in its footer", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
+  assert.match(html, /<details id="station-overview-details"/);
   assert.match(html, /<details id="scan-history-details"/);
-  assert.match(html, /<details id="completed-history-details"/);
   assert.doesNotMatch(html, /<details[^>]*\sopen(?:\s|>)/);
+  assert.match(html, /class="participant-heading"[\s\S]*id="race-name"/);
+  assert.match(html, /class="participant-action-slot"[\s\S]*id="primary-action"/);
+  assert.match(html, /role="progressbar"/);
   assert.match(html, /<footer class="site-footer">[\s\S]*href="\.\/privacy\.html">Datenschutz/);
   assert.match(html, /<footer class="site-footer">[\s\S]*href="\.\/imprint\.html">Impressum/);
   assert.doesNotMatch(html, /href="\.\/admin\.html"/);
   assert.equal((html.match(/id="reset-running"/g) ?? []).length, 1);
   assert.equal((html.match(/id="notification"/g) ?? []).length, 1);
   assert.match(html, /id="notification"[^>]*role="status"[^>]*aria-live="polite"/);
-  assert.doesNotMatch(html, /Schnitzeljagd abgeschlossen!/);
+  assert.doesNotMatch(html, /id="completed-title"/);
   const restorationLogic = app.slice(app.indexOf("async function initializeParticipant()"));
   assert.doesNotMatch(restorationLogic, /getSuccessfulEventMessage/);
 });
@@ -457,19 +460,12 @@ test("PNG download creates a local object URL, clicks the link, and revokes it",
   ]);
 });
 
-test("sharing falls back to download when unavailable and handles cancellation", async () => {
+test("unavailable sharing explains the separate download action and handles cancellation", async () => {
   const blob = new Blob(["png"], { type: "image/png" });
-  let downloadCount = 0;
-  const download = () => {
-    downloadCount += 1;
-  };
-
   assert.equal(await shareResultOrDownload(blob, {
     navigatorApi: {},
-    FileConstructor: undefined,
-    download
-  }), "downloaded");
-  assert.equal(downloadCount, 1);
+    FileConstructor: undefined
+  }), "unavailable");
 
   assert.equal(await shareResultOrDownload(blob, {
     navigatorApi: {
@@ -477,10 +473,8 @@ test("sharing falls back to download when unavailable and handles cancellation",
     },
     FileConstructor: class {
       constructor() {}
-    },
-    download
-  }), "downloaded");
-  assert.equal(downloadCount, 2);
+    }
+  }), "unavailable");
 
   assert.equal(await shareResultOrDownload(blob, {
     navigatorApi: {
@@ -493,8 +487,7 @@ test("sharing falls back to download when unavailable and handles cancellation",
     },
     FileConstructor: class {
       constructor() {}
-    },
-    download
+    }
   }), "cancelled");
-  assert.equal(downloadCount, 2);
+  assert.match(strings.resultShareFallback, /PNG herunterladen/);
 });

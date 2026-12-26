@@ -74,6 +74,21 @@
               <input id="max-duration" name="maxDuration" type="number" min="1" step="1" inputmode="numeric" placeholder="Keine Begrenzung">
             </div>
           </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="welcome-text">Begrüßungstext</label>
+              <textarea id="welcome-text" name="welcomeText" maxlength="250" rows="3"></textarea>
+              <p class="character-count"><span id="welcome-text-count">0</span>/250 Zeichen</p>
+            </div>
+            <div class="field">
+              <label for="race-logo">Logo (PNG, JPEG oder WebP; höchstens 512 KiB)</label>
+              <input id="race-logo" name="raceLogo" type="file" accept="image/png,image/jpeg,image/webp">
+              <div id="race-logo-preview-container" class="race-logo-preview" hidden>
+                <img id="race-logo-preview" alt="">
+                <button id="remove-race-logo" class="danger-button" type="button">Logo entfernen</button>
+              </div>
+            </div>
+          </div>
         </section>
 
         <section class="configuration-section" aria-labelledby="start-heading">

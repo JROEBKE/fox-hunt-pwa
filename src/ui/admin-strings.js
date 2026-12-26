@@ -8,6 +8,11 @@ export const adminStrings = Object.freeze({
   draftDiscarded: "Lokale Änderungen verworfen.",
   loadingFailed: "Die veröffentlichte Konfiguration konnte nicht geladen werden.",
   saveFailed: "Der lokale Entwurf konnte nicht gespeichert werden.",
+  logoFileType: "Das Logo muss eine PNG-, JPEG- oder WebP-Datei sein.",
+  logoFileTooLarge: "Das Logo darf höchstens 512 KiB groß sein.",
+  logoFileReadFailed: "Die Logo-Datei konnte nicht gelesen werden.",
+  logoFileInvalid: "Die Logo-Datei ist ungültig oder beschädigt.",
+  logoPreviewAlt: "Vorschau des Schnitzeljagd-Logos",
   discardConfirmation:
     "Ungespeicherte Änderungen und der gespeicherte Entwurf werden verworfen. Die veröffentlichte Konfiguration wird wiederhergestellt. Fortfahren?",
   storageUnavailable: "Der Browser konnte den lokalen Entwurf nicht bereitstellen.",

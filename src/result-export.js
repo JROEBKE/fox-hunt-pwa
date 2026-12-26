@@ -178,12 +178,10 @@ export function downloadResultPng(blob, {
 
 export async function shareResultOrDownload(blob, {
   navigatorApi = globalThis.navigator,
-  FileConstructor = globalThis.File,
-  download = downloadResultPng
+  FileConstructor = globalThis.File
 } = {}) {
   if (typeof navigatorApi?.share !== "function" || typeof FileConstructor !== "function") {
-    download(blob);
-    return "downloaded";
+    return "unavailable";
   }
 
   const file = new FileConstructor([blob], "schnitzeljagd-ergebnis.png", {
@@ -197,8 +195,7 @@ export async function shareResultOrDownload(blob, {
     filesCanBeShared = false;
   }
   if (!filesCanBeShared) {
-    download(blob);
-    return "downloaded";
+    return "unavailable";
   }
 
   try {

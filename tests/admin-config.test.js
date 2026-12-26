@@ -4,8 +4,10 @@ import assert from "node:assert/strict";
 import {
   DraftStorageError,
   DRAFT_STORAGE_KEY,
+  createDraftFingerprint,
   createDraftFromPublished,
   deepClone,
+  draftsDiffer,
   loadDraft,
   loadDraftRecord,
   loadPublishedConfiguration,
@@ -176,6 +178,35 @@ test("race name is persisted with draft", () => {
   saveDraft(storage, draft, published);
 
   assert.equal(loadDraft(storage).name, "Neue Schnitzeljagd");
+});
+
+test("welcome text and logo are retained in draft save/load and fingerprinting", () => {
+  const storage = createMemoryStorage();
+  const draft = createDraftFromPublished(published);
+  const initialFingerprint = createDraftFingerprint(draft);
+  draft.welcomeText = "Willkommen zur Schnitzeljagd!";
+  draft.logoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+  assert.deepEqual(validateAdministrationDraft(draft), []);
+  saveDraft(storage, draft, published);
+
+  const restored = loadDraft(storage);
+  assert.equal(restored.welcomeText, draft.welcomeText);
+  assert.equal(restored.logoDataUrl, draft.logoDataUrl);
+  assert.notEqual(createDraftFingerprint(restored), initialFingerprint);
+
+  const changedBranding = deepClone(restored);
+  changedBranding.welcomeText = "Ein anderer Willkommenstext";
+  assert.notEqual(
+    createDraftFingerprint(changedBranding),
+    createDraftFingerprint(restored)
+  );
+});
+
+test("new draft from legacy published config has no logo and uses editable default text", () => {
+  const draft = createDraftFromPublished(published);
+  assert.equal(draft.welcomeText, "");
+  assert.equal(draft.logoDataUrl, null);
+  assert.equal(draftsDiffer(published, draft), false);
 });
 
 test("administration race-name workflow changes, saves, reloads, and resets", () => {

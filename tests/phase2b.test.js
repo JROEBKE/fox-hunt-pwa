@@ -84,6 +84,21 @@ test("generated race is valid, immutable, and has no raw public secrets", async 
     applicationUrl: "https://example.org/scavanger-hunt-pwa/"
   });
 
+  test("generated public config and persisted snapshot retain optional branding", async () => {
+    const draft = createDraft(1);
+    draft.welcomeText = "Willkommen zur Rallye!";
+    draft.logoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+    const snapshot = await generateRaceSnapshot({
+      draft,
+      applicationUrl: "https://example.org/scavanger-hunt-pwa/"
+    });
+
+    assert.equal(snapshot.config.welcomeText, draft.welcomeText);
+    assert.equal(snapshot.config.logoDataUrl, draft.logoDataUrl);
+    assert.equal(snapshot.sourceDraft.logoDataUrl, draft.logoDataUrl);
+    assert.deepEqual(validateRaceConfig(snapshot.config), { valid: true, errors: [] });
+  });
+
   assert.equal(Object.isFrozen(snapshot), true);
   assert.equal(snapshot.config.stations.length, 22);
   assert.deepEqual(validateRaceConfig(snapshot.config), { valid: true, errors: [] });

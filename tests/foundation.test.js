@@ -58,21 +58,24 @@ test("participant page exposes race controls and accessible notification region"
     new URL("../index.html", import.meta.url),
     "utf8"
   );
-  assert.match(html, /id="participant-race-id"/);
   assert.match(html, /id="notification"[^>]*role="status"/);
   assert.match(html, /aria-live="polite"/);
+  assert.match(html, /id="state-label"/);
+  assert.match(html, /id="race-name"/);
+  assert.match(html, /id="primary-action"/);
   assert.match(html, /id="completed-count"/);
   assert.match(html, /id="elapsed-duration"/);
   assert.match(html, /id="reset-running"/);
   assert.match(html, /id="reset-completed"/);
   assert.match(html, /id="scanner-dialog"/);
   assert.match(html, /id="reset-dialog"/);
-  assert.match(html, /id="scan-start"/);
-  assert.match(html, /id="scan-running"/);
+  assert.match(html, /id="progress-bar"[^>]*role="progressbar"/);
   assert.match(html, /id="station-overview"/);
+  assert.match(html, /id="station-overview-details"/);
   assert.match(html, /id="scan-history"/);
+  assert.match(html, /id="scan-history-details"/);
   assert.match(html, /id="download-result"/);
-  assert.match(html, /id="share-result"/);
+  assert.match(html, /id="time-limit-countdown"/);
   assert.match(html, /id="update-notice"[^>]*role="status"/);
   assert.match(html, /id="reset-corrupt-session"/);
   assert.doesNotMatch(html, /href="\.\/admin\.html"/);
@@ -114,7 +117,7 @@ test("service worker cache is versioned and waits for an explicit update", async
     new URL("../sw.js", import.meta.url),
     "utf8"
   );
-  assert.match(serviceWorker, /schnitzeljagd-shell-v13/);
+  assert.match(serviceWorker, /schnitzeljagd-shell-v14/);
   assert.match(serviceWorker, /src\/participant-view\.js/);
   assert.match(serviceWorker, /src\/camera-scanner\.js/);
   assert.match(serviceWorker, /src\/status-notification\.js/);

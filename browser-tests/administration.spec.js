@@ -1,5 +1,6 @@
 import { test, expect } from "./fixtures.js";
 import { testRace, useTestRaceConfig } from "./race-fixture.js";
+import { readFile } from "node:fs/promises";
 
 async function readStoredGenerationSnapshot(page) {
   return page.evaluate(async () => {
@@ -57,6 +58,46 @@ test("administration edits stations and manages local drafts", async ({ isolated
   await expect(page.locator("#station-name-0")).toHaveValue("Station 1");
 });
 
+test("administration saves, restores, and discards welcome text and a validated logo", async ({ isolatedPage: page }) => {
+  await useTestRaceConfig(page);
+  await page.goto("/admin.html");
+
+  const welcomeText = page.getByRole("textbox", { name: "Begrüßungstext" });
+  await welcomeText.fill("Willkommen zur Browser-Test-Schnitzeljagd!");
+  await page.locator("#race-logo").setInputFiles({
+    name: "nicht-erlaubt.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from("<svg></svg>")
+  });
+  await expect(page.locator("#form-errors"))
+    .toContainText("PNG-, JPEG- oder WebP-Datei");
+  await expect(page.locator("#race-logo-preview-container")).toBeHidden();
+
+  await page.locator("#race-logo").setInputFiles({
+    name: "logo.png",
+    mimeType: "image/png",
+    buffer: await readFile(new URL("../icons/icon-192.png", import.meta.url))
+  });
+  await expect(page.locator("#race-logo-preview-container")).toBeVisible();
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.locator("#save-status")).toHaveText("Entwurf gespeichert");
+
+  await page.reload();
+  await expect(welcomeText).toHaveValue("Willkommen zur Browser-Test-Schnitzeljagd!");
+  await expect(page.locator("#race-logo-preview")).toHaveAttribute(
+    "src",
+    /^data:image\/png;base64,/
+  );
+  await welcomeText.fill("Nicht gespeicherter Willkommenstext");
+  page.once("dialog", async (dialog) => {
+    expect(dialog.type()).toBe("confirm");
+    await dialog.accept();
+  });
+  await page.getByRole("button", { name: "Änderungen verwerfen" }).click();
+  await expect(welcomeText).toHaveValue("");
+  await expect(page.locator("#race-logo-preview-container")).toBeHidden();
+});
+
 test("administration detects a published configuration conflict and offers both choices", async ({ isolatedPage: page }) => {
   let published = structuredClone(testRace);
   await useTestRaceConfig(page, () => published);
@@ -87,6 +128,14 @@ test("administration detects a published configuration conflict and offers both 
 test("race generation renders QR previews and downloads matching JSON and PDF", async ({ isolatedPage: page }) => {
   await useTestRaceConfig(page);
   await page.goto("/admin.html");
+  await page.getByRole("textbox", { name: "Begrüßungstext" })
+    .fill("Willkommen zur generierten Testjagd!");
+  await page.locator("#race-logo").setInputFiles({
+    name: "logo.png",
+    mimeType: "image/png",
+    buffer: await readFile(new URL("../icons/icon-192.png", import.meta.url))
+  });
+  await expect(page.locator("#race-logo-preview-container")).toBeVisible();
   await page.getByRole("button", { name: "Schnitzeljagd generieren" }).click();
 
   await expect(page.locator("#saved-generation-status")).toHaveText("Generierte Schnitzeljagd gespeichert");
@@ -102,6 +151,8 @@ test("race generation renders QR previews and downloads matching JSON and PDF", 
   const generatedConfig = JSON.parse(jsonText);
   expect(generatedConfig.raceId).not.toBe(testRace.raceId);
   expect(generatedConfig.stations).toHaveLength(4);
+  expect(generatedConfig.welcomeText).toBe("Willkommen zur generierten Testjagd!");
+  expect(generatedConfig.logoDataUrl).toMatch(/^data:image\/png;base64,/);
   expect(jsonText).not.toContain("test-start-secret-001");
   expect(jsonText).not.toContain("test-station-secret-001");
   const generatedSnapshot = await readStoredGenerationSnapshot(page);
@@ -134,6 +185,9 @@ test("race generation renders QR previews and downloads matching JSON and PDF", 
   await page.getByRole("button", { name: "Gespeicherte Schnitzeljagd laden" }).click();
   await expect(page.locator("#qr-previews canvas")).toHaveCount(4);
   await expect(page.locator("#generation-actions")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Begrüßungstext" }))
+    .toHaveValue("Willkommen zur generierten Testjagd!");
+  await expect(page.locator("#race-logo-preview-container")).toBeVisible();
 
   const restoredJsonDownloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Konfiguration herunterladen" }).click();

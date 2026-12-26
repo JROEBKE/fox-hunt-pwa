@@ -29,6 +29,7 @@ import { renderQrToCanvas } from "./qr-renderer.js";
 import { downloadQrPdf } from "./pdf-export.js";
 import { getApplicationBaseUrl } from "./qr-payload.js";
 import { strings } from "./ui/strings.js";
+import { readRaceLogoFile } from "./race-logo.js";
 import { registerServiceWorkerUpdates } from "./service-worker-updates.js";
 import {
   createRaceConfigJson,
@@ -39,6 +40,11 @@ const form = document.querySelector("#admin-form");
 const stationCountInput = document.querySelector("#station-count");
 const maxDurationInput = document.querySelector("#max-duration");
 const raceNameInput = document.querySelector("#race-name");
+const welcomeTextInput = document.querySelector("#welcome-text");
+const welcomeTextCount = document.querySelector("#welcome-text-count");
+const raceLogoInput = document.querySelector("#race-logo");
+const raceLogoPreviewContainer = document.querySelector("#race-logo-preview-container");
+const raceLogoPreview = document.querySelector("#race-logo-preview");
 const startNameInput = document.querySelector("#start-name");
 const startDescriptionInput = document.querySelector("#start-description");
 const finishNameInput = document.querySelector("#finish-name");
@@ -196,6 +202,51 @@ raceNameInput.addEventListener("input", () => {
   markUnsaved();
 });
 
+welcomeTextInput.addEventListener("input", () => {
+  if (draft) {
+    draft.welcomeText = welcomeTextInput.value;
+  }
+  updateCharacterCount(welcomeTextInput, welcomeTextCount);
+  markUnsaved();
+});
+
+raceLogoInput.addEventListener("change", async () => {
+  const [file] = raceLogoInput.files || [];
+  if (!file || !draft) {
+    return;
+  }
+
+  try {
+    draft.logoDataUrl = await readRaceLogoFile(file);
+    raceLogoPreview.src = draft.logoDataUrl;
+    raceLogoPreviewContainer.hidden = false;
+    markUnsaved();
+    showErrors([]);
+  } catch (error) {
+    raceLogoInput.value = "";
+    const message = error.message === "unsupported-type"
+      ? adminStrings.logoFileType
+      : error.message === "too-large"
+        ? adminStrings.logoFileTooLarge
+        : error.message === "read-failed"
+          ? adminStrings.logoFileReadFailed
+          : adminStrings.logoFileInvalid;
+    showErrors([message]);
+  }
+});
+
+document.querySelector("#remove-race-logo").addEventListener("click", () => {
+  if (!draft) {
+    return;
+  }
+  draft.logoDataUrl = null;
+  raceLogoInput.value = "";
+  raceLogoPreview.removeAttribute("src");
+  raceLogoPreviewContainer.hidden = true;
+  markUnsaved();
+  showErrors([]);
+});
+
 function updateConflictWarning() {
   const conflict = document.querySelector("#configuration-conflict");
   if (
@@ -274,6 +325,16 @@ function renderDraft() {
   const finish = getFinish(draft);
 
   raceNameInput.value = draft.name || "";
+  welcomeTextInput.value = draft.welcomeText || "";
+  raceLogoInput.value = "";
+  raceLogoPreview.alt = adminStrings.logoPreviewAlt;
+  if (draft.logoDataUrl) {
+    raceLogoPreview.src = draft.logoDataUrl;
+    raceLogoPreviewContainer.hidden = false;
+  } else {
+    raceLogoPreview.removeAttribute("src");
+    raceLogoPreviewContainer.hidden = true;
+  }
   stationCountInput.value = String(getIntermediate(draft).length);
   maxDurationInput.value = draft.maxDurationMinutes === null
     ? ""
@@ -285,12 +346,14 @@ function renderDraft() {
 
   updateCharacterCount(startDescriptionInput, document.querySelector("#start-description-count"));
   updateCharacterCount(finishDescriptionInput, document.querySelector("#finish-description-count"));
+  updateCharacterCount(welcomeTextInput, welcomeTextCount);
   renderIntermediateStations();
   updateStatus();
 }
 
 function readDraftFromForm() {
   setRaceName(draft, raceNameInput.value);
+  draft.welcomeText = welcomeTextInput.value;
   getStart(draft).name = startNameInput.value;
   getStart(draft).description = startDescriptionInput.value;
   getFinish(draft).name = finishNameInput.value;

@@ -12,3 +12,27 @@ Read `docs/REQUIREMENTS.md` and `docs/IMPLEMENTATION_PLAN.md` before modifying c
 - Add unit tests and functional tests for every implemented workflow. Never claim physical device tests without running them. Keep tests repeatable and provide commands in README.
 - Accessible UI with WCAG 2.2 AA as target. Mobile participant experience, desktop-first admin experience.
 - Work in small reviewable changes. Report assumptions, tests executed, failures, and remaining risks.
+
+## Efficient Development Workflow
+
+For focused implementation tasks:
+
+1. Read AGENTS.md first.
+2. Identify the smallest affected code surface.
+3. Inspect only relevant files and dependencies.
+4. Preserve existing architecture and behavior.
+5. Implement the smallest complete change.
+6. Run focused tests during development.
+7. Run the full test suite before releases.
+8. Update only affected documentation.
+9. Avoid unrelated refactoring.
+10. Provide a concise completion report.
+
+Do not repeatedly analyze the entire repository
+unless the task requires architectural changes.
+
+Prefer existing utilities and dependencies.
+
+Do not introduce abstractions without a clear need.
+
+Do not repeat successful tests without code changes.

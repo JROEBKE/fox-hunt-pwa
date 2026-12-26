@@ -73,3 +73,29 @@ test("config rejects unknown station properties", async () => {
     error.includes("Unbekannte Eigenschaft unexpected")
   ));
 });
+
+test("optional race branding is validated and legacy configs remain valid", async () => {
+  const config = await loadExampleConfig();
+  const legacy = structuredClone(config);
+  assert.equal(validateRaceConfig(legacy).valid, true);
+
+  config.welcomeText = "Willkommen zur Rallye!";
+  config.logoDataUrl = "data:image/png;base64,iVBORw0KGgo=";
+  assert.equal(validateRaceConfig(config).valid, true);
+
+  config.welcomeText = "x".repeat(251);
+  assert.equal(validateRaceConfig(config).valid, false);
+});
+
+test("config rejects SVG, malformed, and oversized logos", async () => {
+  const config = await loadExampleConfig();
+  config.logoDataUrl = "data:image/svg+xml;base64,PHN2Zz4=";
+  assert.equal(validateRaceConfig(config).valid, false);
+
+  config.logoDataUrl = `data:image/png;base64,${Buffer.alloc(
+    512 * 1024 + 1
+  ).toString("base64")}`;
+  assert.ok(validateRaceConfig(config).errors.some((error) =>
+    error.includes("512 KiB")
+  ));
+});

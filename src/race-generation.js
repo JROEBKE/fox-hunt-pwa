@@ -94,6 +94,12 @@ export async function generateRaceSnapshot({
     maxDurationMinutes: draft.maxDurationMinutes,
     stations
   };
+  if (typeof draft.welcomeText === "string" && draft.welcomeText.trim()) {
+    config.welcomeText = draft.welcomeText.trim();
+  }
+  if (typeof draft.logoDataUrl === "string" && draft.logoDataUrl) {
+    config.logoDataUrl = draft.logoDataUrl;
+  }
 
   const snapshot = {
     snapshotVersion: GENERATED_SNAPSHOT_VERSION,

@@ -1,3 +1,5 @@
+import { validateRaceLogoDataUrl } from "./race-logo.js";
+
 const SUPPORTED_SCHEMA_VERSION = "1.0";
 const RACE_ID_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
 const COMMITMENT_PATTERN = /^[a-f0-9]{64}$/;
@@ -14,6 +16,8 @@ export function validateRaceConfig(config) {
     "name",
     "isSample",
     "maxDurationMinutes",
+    "welcomeText",
+    "logoDataUrl",
     "stations"
   ]);
   const allowedStationProperties = new Set([
@@ -39,6 +43,23 @@ export function validateRaceConfig(config) {
   }
   if (typeof config.name !== "string" || config.name.trim().length === 0) {
     errors.push("Der Name der Schnitzeljagd fehlt.");
+  }
+  if (
+    Object.prototype.hasOwnProperty.call(config, "welcomeText") &&
+    (
+      typeof config.welcomeText !== "string" ||
+      config.welcomeText.length > 250
+    )
+  ) {
+    errors.push("Der Begrüßungstext muss höchstens 250 Zeichen lang sein.");
+  }
+  if (Object.prototype.hasOwnProperty.call(config, "logoDataUrl")) {
+    const logoValidation = validateRaceLogoDataUrl(config.logoDataUrl);
+    if (!logoValidation.valid) {
+      errors.push(logoValidation.code === "too-large"
+        ? "Das Logo darf höchstens 512 KiB groß sein."
+        : "Das Logo muss eine gültige PNG-, JPEG- oder WebP-Datei sein.");
+    }
   }
   if (typeof config.isSample !== "boolean") {
     errors.push("Der Wert isSample muss ein Boolean sein.");

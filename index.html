@@ -10,84 +10,83 @@
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
-  <header class="site-header">
-    <p class="site-title">Schnitzeljagd</p>
-  </header>
-  <main id="main-content">
-    <div id="notification" class="participant-notification" role="status"
-      aria-live="polite" aria-atomic="true" hidden></div>
-    <section id="update-notice" class="update-notice" role="status" aria-live="polite" hidden>
-      <p id="update-message"></p>
-      <button id="update-application" class="secondary-button" type="button"></button>
-    </section>
-    <section id="welcome-view" aria-labelledby="app-heading">
-        <h1 id="app-heading"></h1>
-        <p id="welcome-explanation"></p>
-        <p id="start-prompt">Scanne den ersten QR-Code, um loszulegen.</p>
-        <div id="stored-session-warning" class="storage-warning" role="alert" hidden>
-          <p id="stored-session-warning-message"></p>
-          <button id="reset-corrupt-session" class="danger-button" type="button" hidden></button>
-        </div>
-        <button id="scan-start" class="primary-button" type="button"></button>
+    <main id="main-content">
+      <section id="update-notice" class="update-notice" role="status" aria-live="polite" hidden>
+        <p id="update-message"></p>
+        <button id="update-application" class="secondary-button" type="button"></button>
       </section>
-
-      <section id="running-view" class="participant-view" aria-labelledby="running-title" hidden>
-        <h1 id="running-title"><span id="race-name"></span></h1>
-        <p id="participant-race-id" class="muted-text"></p>
-        <section class="progress-card" aria-label="Fortschritt">
-          <div>
-            <p id="elapsed-label" class="eyebrow"></p>
-            <p id="elapsed-duration" class="elapsed-time" aria-live="off">00:00:00</p>
-          </div>
-          <p id="completed-count" class="progress-count"></p>
-        </section>
-        <p id="time-limit-warning" class="status-banner" role="status" hidden></p>
-        <div class="participant-actions">
-          <button id="scan-running" class="primary-button" type="button"></button>
+      <div class="participant-screen">
+        <div class="notification-slot">
+          <div id="notification" class="participant-notification" role="status"
+            aria-live="polite" aria-atomic="true" hidden></div>
         </div>
-        <section class="participant-section" aria-labelledby="station-overview-title">
-          <h2 id="station-overview-title"></h2>
-          <ol id="station-overview" class="station-overview"></ol>
+        <header class="participant-heading">
+          <p id="state-label" class="eyebrow"></p>
+          <h1 id="race-name">Schnitzeljagd</h1>
+        </header>
+
+        <section id="welcome-view" class="participant-state-content" aria-labelledby="race-name">
+          <div id="race-logo-container" class="race-logo" hidden>
+            <img id="race-logo" alt="">
+          </div>
+          <p id="welcome-text" class="welcome-text"></p>
+          <div id="stored-session-warning" class="storage-warning" role="alert" hidden>
+            <p id="stored-session-warning-message"></p>
+            <button id="reset-corrupt-session" class="danger-button" type="button" hidden></button>
+          </div>
         </section>
-        <section class="participant-section" aria-labelledby="scan-history-title">
-          <details id="scan-history-details" class="history-details">
+
+        <section id="running-view" class="participant-state-content" aria-labelledby="race-name" hidden>
+          <section id="running-progress-card" class="progress-card">
+            <div class="timer-heading">
+              <p id="elapsed-label" class="eyebrow"></p>
+              <p id="time-limit-countdown" class="countdown" hidden></p>
+            </div>
+            <p id="elapsed-duration" class="elapsed-time" aria-live="off">00:00:00</p>
+            <p id="completed-count" class="progress-count"></p>
+            <div id="progress-bar" class="progress-bar" role="progressbar"
+              aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+              <span id="progress-fill"></span>
+            </div>
+          </section>
+        </section>
+
+        <section id="completed-view" class="participant-state-content" aria-labelledby="race-name" hidden>
+          <section id="completed-progress-card" class="progress-card">
+            <p id="final-duration-label" class="eyebrow"></p>
+            <p id="final-duration" class="elapsed-time"></p>
+            <p id="final-count" class="progress-count"></p>
+            <div id="completed-progress-bar" class="progress-bar" role="progressbar"
+              aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+              <span id="completed-progress-fill"></span>
+            </div>
+          </section>
+          <p id="completed-time-limit" class="completed-time-limit" hidden></p>
+        </section>
+
+        <div class="participant-action-slot">
+          <button id="primary-action" class="primary-button" type="button"></button>
+        </div>
+
+        <section id="participant-details" class="participant-details" hidden>
+          <details id="station-overview-details" class="disclosure">
+            <summary id="station-overview-title"></summary>
+            <ol id="station-overview" class="station-overview"></ol>
+          </details>
+          <details id="scan-history-details" class="disclosure">
             <summary id="scan-history-title"></summary>
             <ol id="scan-history" class="scan-history"></ol>
           </details>
         </section>
-        <div class="participant-secondary-actions">
+
+        <div id="running-secondary-actions" class="participant-secondary-actions" hidden>
           <button id="reset-running" class="danger-button" type="button"></button>
         </div>
-      </section>
-
-      <section id="completed-view" class="participant-view" aria-labelledby="completed-title" hidden>
-        <h1 id="completed-title"></h1>
-        <section class="progress-card" aria-label="Ergebnis">
-          <div>
-            <p id="final-duration-label" class="eyebrow"></p>
-            <p id="final-duration" class="elapsed-time"></p>
-          </div>
-          <p id="final-count" class="progress-count"></p>
-        </section>
-        <p id="start-time" class="result-meta"></p>
-        <p id="finish-time" class="result-meta"></p>
-        <p id="completed-time-limit" class="status-banner" role="status" hidden></p>
-        <section class="participant-section" aria-labelledby="completed-stations-title">
-          <h2 id="completed-stations-title"></h2>
-          <ol id="completed-station-overview" class="station-overview"></ol>
-        </section>
-        <section class="participant-section" aria-labelledby="completed-history-title">
-          <details id="completed-history-details" class="history-details">
-            <summary id="completed-history-title"></summary>
-            <ol id="completed-scan-history" class="scan-history"></ol>
-          </details>
-        </section>
-        <div class="participant-actions">
-          <button id="download-result" class="primary-button" type="button"></button>
-          <button id="share-result" class="secondary-button" type="button"></button>
+        <div id="completed-secondary-actions" class="participant-secondary-actions" hidden>
+          <button id="download-result" class="secondary-button" type="button"></button>
           <button id="reset-completed" class="danger-button" type="button"></button>
         </div>
-      </section>
+      </div>
 
       <dialog id="scanner-dialog" class="participant-dialog" aria-labelledby="scanner-title">
         <div class="dialog-heading">
