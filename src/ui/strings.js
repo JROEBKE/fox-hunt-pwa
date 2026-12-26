@@ -40,6 +40,8 @@ export const strings = Object.freeze({
   startAlreadyUsed: "Der START-QR-Code wurde bereits verwendet. Der Timer wurde nicht neu gestartet.",
   duplicateStation: "Diese Station wurde bereits gezählt.",
   invalidQr: "Der QR-Code wurde nicht erkannt oder ist ungültig.",
+  invalidTime: "Der Stationszeitpunkt liegt vor dem vorherigen Scan.",
+  invalidTimeBeforeStart: "Der Stationszeitpunkt liegt vor dem Start.",
   wrongRace: "Dieser QR-Code gehört zu einer anderen Schnitzeljagd.",
   unknownStation: "Diese Station ist unbekannt.",
   earlyFinish: "Das Ziel kann erst nach allen Zwischenstationen erreicht werden.",

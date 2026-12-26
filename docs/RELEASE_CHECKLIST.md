@@ -32,6 +32,7 @@ Manual-device items must include device, OS, browser version, and test date befo
 | Camera permission denial and scanner cleanup | Passed | Browser API mock tests pass. Real permission prompts and camera release remain device checks. |
 | Privacy/imprint navigation, noindex metadata, robots, and no sitemap | Passed | Unit tests inspect all HTML routes, links, robots.txt, and absent sitemap. |
 | Administration draft conflict behavior | Passed | Existing draft and published-baseline tests pass. |
+| Administration maximum-duration save/reload/generation/countdown/clear | Passed | Playwright browser test sets 15 minutes, reloads the draft, verifies generated JSON, verifies the participant countdown, clears the duration, verifies generated `null`, and verifies countdown removal. |
 | Participant welcome text and logo configuration | Passed | Playwright admin workflow saved, restored, and discarded welcome text and a validated raster logo; generation included both fields, and the participant browser workflow rendered them. Unit tests reject malformed, unsupported, signature-mismatched, and oversized logos. |
 | Legacy draft remains clean without optional branding | Passed | Unit regression test confirms default empty welcome text/no logo does not mark a legacy published configuration as changed. |
 | Generated race survives administration reload and restores exact artifacts | Passed | Playwright generated a race, reloaded admin, restored the same snapshot, and compared the exact public JSON and PDF output. IDs, station secrets, and QR payloads are read from the separate generated-snapshot store. |
@@ -43,8 +44,8 @@ Manual-device items must include device, OS, browser version, and test date befo
 
 | Check | Status | Evidence / remaining action |
 | --- | --- | --- |
-| Complete unit suite | Passed | 101 tests passed on 2026-12-26; rerun `npm test` after future code changes. |
-| Playwright browser functional suite | Passed | `npm run test:all`: 10 browser tests passed on Playwright 1.66.1 / Chromium 161.0.8219.4. Coverage includes administration drafts, conflicts, welcome-text/logo save/restore, generation/persist/reload/restore/overwrite/QR/JSON/PDF downloads; participant start, timer/countdown/overtime, scan validation, finish, reload, responsive action layout at 320/375/390/430/768 px, branding, notifications, disclosures, reset, PNG, offline continuation, legal links, and noindex. |
+| Complete unit suite | Passed | 108 unit tests passed on 2026-12-26 with Node.js v26.15.1. Rerun `npm test` after future code changes. |
+| Playwright browser functional suite | Passed | `npm run test:all`: 12 browser tests passed on 2026-12-26 with Playwright 1.66.1 / Chromium 161.0.8219.4 (npm 11.21.3). Coverage includes administration drafts/conflicts/welcome-text/logo/duration save/reload/generation/countdown-clear, race generation/persist/reload/restore/overwrite/QR/JSON/PDF downloads; participant start, timer/countdown/overtime, scan validation, finish, reload, responsive action layout at 320/375/390/430/768 px, branding, notifications, disclosures, reset, PNG, offline continuation, legal links, and noindex. |
 | Generated-race persistence unit coverage | Passed | Tests cover exact snapshot restoration, public-config/schema and cryptographic/QR consistency, unsupported/corrupt data, IDB unavailability/read/open/transaction/quota errors, atomic replacement, previous-snapshot preservation, and database isolation. |
 | JavaScript syntax | Passed | All project JavaScript files outside `node_modules` checked with `node --check`; repeat after future code changes. |
 | Service worker runtime-module precache coverage | Passed | Test walks participant/admin static and dynamic import graphs against the worker cache list. |
@@ -70,15 +71,14 @@ Manual-device items must include device, OS, browser version, and test date befo
 | Local storage tampering, clock changes, and QR sharing | Passed | Accepted product limitations documented; no anti-cheat guarantee is made. |
 | MIT project license | Passed | `LICENSE` is present. |
 | jsQR license and version | Passed | Local jsQR 1.4.0 with Apache-2.0 notice/license file. |
-| QR Code Generator exact upstream version | Failed | The vendored source has no version marker and its import commit has no upstream tag. Verify provenance/version before public redistribution. |
+| QR Code Generator exact upstream version | Passed | `vendor/qrcode.mjs` matches upstream `kazuhikoarase/qrcode-generator` tag `js2.0.4`, commit `83b7e8fe3fddd3b0368dbafd6ce56995bd25e3c8`, file `js/dist/qrcode.mjs`, by SHA-256 comparison. MIT provenance is documented in `THIRD_PARTY_NOTICES.md`. |
 | Operator-specific privacy and imprint content | Failed | Pages are placeholders; complete and legally review them before publication. |
 | GitHub Pages deployment and noindex verification by crawler | Not tested | Deploy a test build, inspect project-subpath behavior and response headers/HTML; noindex is not access control. |
 
 ## Release blockers
 
 1. Complete operator-specific Datenschutz and Impressum content and review.
-2. Verify and record the exact upstream version/provenance of `vendor/qrcode.mjs`.
-3. Complete manual Android/iOS, accessibility, and printed-QR checks. Offline reset/PNG and automated administration/participant workflows passed in Playwright; these do not substitute for physical-device checks.
+2. Complete manual Android/iOS, accessibility, and printed-QR checks. Offline reset/PNG and automated administration/participant workflows passed in Playwright; these do not substitute for physical-device checks.
 4. Verify the deployed GitHub Pages project path and noindex behavior before distributing START QR codes.
 
 ## Android manual test case (not run)

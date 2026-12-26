@@ -19,11 +19,15 @@ The browser-test tooling is development-only and is not included in the producti
 ## Browser runtime dependencies
 
 - `vendor/qrcode.mjs`: QR Code Generator for JavaScript by Kazuhiko Arase.
-  - Version: not identified in the vendored source; no version metadata was retained.
+  - Upstream project: `kazuhikoarase/qrcode-generator`
+  - Upstream reference: tag `js2.0.4`, commit `83b7e8fe3fddd3b0368dbafd6ce56995bd25e3c8`
+  - Package version: 2.0.4
+  - Source reference: <https://github.com/kazuhikoarase/qrcode-generator/tree/js2.0.4>
+  - Verified file: `js/dist/qrcode.mjs`
+  - Verification: the SHA-256 hash of the vendored file matches the upstream `js/dist/qrcode.mjs` blob for tag `js2.0.4`.
   - License: MIT
   - Copyright: (c) 2009 Kazuhiko Arase
   - Vendored locally; no CDN or external runtime request.
-  - Release note: verify the exact upstream release and preserve its provenance before public redistribution.
 - `vendor/jsQR.js`: jsQR QR-code decoder.
   - Version: 1.4.0
   - License: Apache License 2.0
@@ -31,4 +35,4 @@ The browser-test tooling is development-only and is not included in the producti
   - Used as a local fallback when the native `BarcodeDetector` API is unavailable.
   - Vendored locally; no CDN or external runtime request.
 
-`package.json` declares no third-party production runtime dependencies. The exact upstream version of `qrcode.mjs` remains an audit item because the vendored file contains no version marker and the import commit does not record one.
+`package.json` declares no third-party production runtime dependencies. The vendored `qrcode.mjs` provenance is verified against upstream tag `js2.0.4` and commit `83b7e8fe3fddd3b0368dbafd6ce56995bd25e3c8` by byte equality.

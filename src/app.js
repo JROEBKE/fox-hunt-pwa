@@ -352,6 +352,10 @@ function participantErrorMessage(error) {
       return strings.earlyFinish;
     case "completed":
       return strings.completed;
+    case "invalid-time":
+      return strings.invalidTime;
+    case "invalid-time-before-start":
+      return strings.invalidTimeBeforeStart;
     default:
       return strings.invalidQr;
   }

@@ -111,6 +111,8 @@ export function validateStoredSession(session) {
     const section = session.sections[index];
     if (
       section?.stationId !== scan.stationId ||
+      !Number.isFinite(section.durationMs) ||
+      section.durationMs < 0 ||
       section.durationMs !== scan.timestamp - previousTimestamp
     ) {
       return false;

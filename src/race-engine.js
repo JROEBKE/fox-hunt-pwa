@@ -66,8 +66,21 @@ export async function processStationQr({
   if (!session || session.status === "completed") {
     throw new RaceEngineError("completed", "Die Schnitzeljagd ist bereits abgeschlossen.");
   }
-  if (!Number.isFinite(timestamp) || timestamp < session.startTimestamp) {
+  if (!Number.isFinite(timestamp)) {
     throw new RaceEngineError("invalid-time", "Der Stationszeitpunkt ist ungültig.");
+  }
+  if (timestamp < session.startTimestamp) {
+    throw new RaceEngineError(
+      "invalid-time-before-start",
+      "Der Stationszeitpunkt liegt vor dem Start."
+    );
+  }
+  const previousAcceptedTimestamp = session.scans.at(-1)?.timestamp ?? session.startTimestamp;
+  if (timestamp < previousAcceptedTimestamp) {
+    throw new RaceEngineError(
+      "invalid-time",
+      "Der Stationszeitpunkt liegt vor dem vorherigen Scan."
+    );
   }
 
   const parsed = parseQrPayloadUrl(payload);

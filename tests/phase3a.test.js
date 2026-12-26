@@ -253,6 +253,98 @@ test("valid stations are unrestricted and duplicates are ignored", async () => {
   assert.equal(duplicate.session.scans.length, 2);
 });
 
+test("timestamp before START is rejected", async () => {
+  const fixture = await createTestConfig();
+  const session = createRaceSession(fixture.config, 1000);
+
+  await assert.rejects(
+    processStationQr({
+      payload: payload("https://example.org/", fixture.config.raceId, "station_one", fixture.secrets.stationOne),
+      session,
+      timestamp: 999
+    }),
+    (error) => error instanceof RaceEngineError &&
+      error.code === "invalid-time-before-start"
+  );
+  assert.equal(session.scans.length, 0);
+  assert.equal(session.sections.length, 0);
+});
+
+test("timestamp before previous scan is rejected and equal timestamps are accepted", async () => {
+  const fixture = await createTestConfig();
+  let session = createRaceSession(fixture.config, 1000);
+  session = (await processStationQr({
+    payload: payload("https://example.org/", fixture.config.raceId, "station_two", fixture.secrets.stationTwo),
+    session,
+    timestamp: 3000
+  })).session;
+  const unchanged = structuredClone(session);
+
+  await assert.rejects(
+    processStationQr({
+      payload: payload("https://example.org/", fixture.config.raceId, "station_one", fixture.secrets.stationOne),
+      session,
+      timestamp: 2999
+    }),
+    (error) => error instanceof RaceEngineError &&
+      error.code === "invalid-time"
+  );
+  assert.deepEqual(session, unchanged);
+
+  session = (await processStationQr({
+    payload: payload("https://example.org/", fixture.config.raceId, "station_one", fixture.secrets.stationOne),
+    session,
+    timestamp: 3000
+  })).session;
+  assert.equal(session.scans.at(-1).timestamp, 3000);
+  assert.equal(session.sections.at(-1).durationMs, 0);
+  assert.equal(validateStoredSession(session), true);
+});
+
+test("normal increasing timestamps produce positive section durations", async () => {
+  const fixture = await createTestConfig();
+  let session = createRaceSession(fixture.config, 1000);
+  session = (await processStationQr({
+    payload: payload("https://example.org/", fixture.config.raceId, "station_one", fixture.secrets.stationOne),
+    session,
+    timestamp: 2000
+  })).session;
+  session = (await processStationQr({
+    payload: payload("https://example.org/", fixture.config.raceId, "station_two", fixture.secrets.stationTwo),
+    session,
+    timestamp: 5000
+  })).session;
+
+  assert.deepEqual(session.sections.map((section) => section.durationMs), [1000, 3000]);
+  assert.ok(session.sections.every((section) => section.durationMs >= 0));
+  assert.equal(validateStoredSession(session), true);
+});
+
+test("rejected backward scan does not replace persisted session after reload", async () => {
+  const indexedDBApi = createFakeIndexedDb();
+  const fixture = await createTestConfig();
+  let session = createRaceSession(fixture.config, 1000);
+  session = (await processStationQr({
+    payload: payload("https://example.org/", fixture.config.raceId, "station_one", fixture.secrets.stationOne),
+    session,
+    timestamp: 3000
+  })).session;
+  await saveParticipantSession(session, indexedDBApi);
+
+  await assert.rejects(
+    processStationQr({
+      payload: payload("https://example.org/", fixture.config.raceId, "station_two", fixture.secrets.stationTwo),
+      session,
+      timestamp: 2999
+    }),
+    (error) => error instanceof RaceEngineError && error.code === "invalid-time"
+  );
+  const restored = await loadParticipantSession(indexedDBApi);
+  assert.equal(validateStoredSession(restored), true);
+  assert.deepEqual(restored, session);
+  assert.ok(restored.sections.every((section) => section.durationMs >= 0));
+});
+
 test("unknown stations and invalid station secrets are rejected", async () => {
   const fixture = await createTestConfig();
   const session = createRaceSession(fixture.config, 1000);

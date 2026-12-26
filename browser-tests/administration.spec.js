@@ -337,3 +337,73 @@ test("QR logo setting persists, decodes, embeds in PDF, and restores exactly", a
   await expect(qrLogoSetting).toBeDisabled();
   await expect(qrLogoSetting).not.toBeChecked();
 });
+
+test("administration maximum duration persists through generation and participant countdown", async ({ isolatedPage: page }) => {
+  await useTestRaceConfig(page);
+  await page.goto("/admin.html");
+
+  const duration = page.getByRole("spinbutton", { name: "Maximale Dauer in Minuten" });
+  await duration.fill("15");
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.locator("#save-status")).toHaveText("Entwurf gespeichert");
+
+  await page.reload();
+  await expect(duration).toHaveValue("15");
+
+  await page.getByRole("button", { name: "Schnitzeljagd generieren" }).click();
+  await expect(page.locator("#saved-generation-status")).toHaveText("Generierte Schnitzeljagd gespeichert");
+
+  const jsonDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Konfiguration herunterladen" }).click();
+  const jsonDownload = await jsonDownloadPromise;
+  const generatedConfig = JSON.parse(
+    await readFile(await jsonDownload.path(), "utf8")
+  );
+  expect(generatedConfig.maxDurationMinutes).toBe(15);
+  const generated = await readStoredGenerationSnapshot(page);
+
+  await useTestRaceConfig(page, () => generatedConfig);
+  await page.clock.install({ time: new Date("2025-04-01T10:00:00.000Z") });
+  const startArtifact = generated.qrArtifacts.find(
+    (artifact) => artifact.station.kind === "start"
+  );
+  await page.goto(startArtifact.payload);
+  await expect(page.locator("#running-view")).toBeVisible();
+  await expect(page.locator("#time-limit-countdown")).toBeVisible();
+  await expect(page.locator("#time-limit-countdown"))
+    .toContainText(/Noch 00:(14|15):[0-5]\d/);
+
+  await page.getByRole("button", { name: "Schnitzeljagd zurücksetzen" }).click();
+  await page.getByRole("button", { name: "Ja", exact: true }).click();
+  await expect(page.locator("#welcome-view")).toBeVisible();
+
+  await page.goto("/admin.html");
+  await page.reload();
+  await expect(duration).toHaveValue("15");
+  await duration.fill("");
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.locator("#save-status")).toHaveText("Entwurf gespeichert");
+
+  await page.getByRole("button", { name: "Schnitzeljagd generieren" }).click();
+  await expect(page.getByRole("dialog", { name: "Gespeicherte Schnitzeljagd ersetzen?" }))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Neu generieren" }).click();
+  await expect(page.locator("#saved-generation-status")).toHaveText("Generierte Schnitzeljagd gespeichert");
+
+  const clearedJsonDownloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Konfiguration herunterladen" }).click();
+  const clearedJsonDownload = await clearedJsonDownloadPromise;
+  const clearedConfig = JSON.parse(
+    await readFile(await clearedJsonDownload.path(), "utf8")
+  );
+  expect(clearedConfig.maxDurationMinutes).toBe(null);
+  const cleared = await readStoredGenerationSnapshot(page);
+
+  await useTestRaceConfig(page, () => clearedConfig);
+  const clearedStart = cleared.qrArtifacts.find(
+    (artifact) => artifact.station.kind === "start"
+  );
+  await page.goto(clearedStart.payload);
+  await expect(page.locator("#running-view")).toBeVisible();
+  await expect(page.locator("#time-limit-countdown")).toBeHidden();
+});
