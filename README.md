@@ -1,9 +1,8 @@
 # 🦊 Fox Hunt PWA
 
-**Create and run QR-code scavenger hunts. Simple, private, and open source.**
+**Create and run QR-code fox hunts. Simple, private, and open source.**
 
-Fox Hunt PWA is a free, browser-based application for organizing
-scavenger hunts, rallies, and outdoor adventures.
+Fox Hunt PWA is a free, browser-based application for organizingfox hunts, rallies, and outdoor adventures.
 
 Participants discover QR codes along a route, collect stations,
 and complete the challenge against the clock.
@@ -18,11 +17,11 @@ internet connection.
 
 ### For participants
 
-- Start a hunt by scanning a QR code.
+- Start a hunt by simply scanning first QR code.
 - Discover stations in any order.
 - Track progress and elapsed time.
 - See an optional countdown and time limit.
-- Continue an active hunt offline.
+- Continue an active hunt also offline.
 - View completed stations and scan history.
 - Share or download the final result.
 - Restart a hunt with confirmation.
@@ -110,3 +109,8 @@ Fox Hunt PWA is designed with privacy in mind.
 - Participant progress stays on the participant's device.
 - Camera images are not uploaded or stored.
 - No analytics, tracking, or participant accounts.
+
+## Get ready
+
+- Add your details to legal pages Impressum and Datenschutz
+- Upload application with your configuration to a server (basic static website sufficient)
